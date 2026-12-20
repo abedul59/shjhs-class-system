@@ -46,9 +46,19 @@ export function validTaiwanDateTime(value) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 16) === value
 }
 
+export function isValidSpecialMarqueeSchedule(startAt, endAt) {
+  return (!startAt && !endAt)
+    || (validTaiwanDateTime(startAt) && validTaiwanDateTime(endAt) && startAt < endAt)
+}
+
 export function isSpecialMarqueeActive(settings, now) {
-  return Boolean(settings?.isVisible && String(settings?.text || '').trim() && validTaiwanDateTime(settings?.startAt) && validTaiwanDateTime(settings?.endAt)
-    && settings.startAt < settings.endAt && taiwanMinuteStamp(now) >= settings.startAt && taiwanMinuteStamp(now) < settings.endAt)
+  if (!settings?.isVisible || !String(settings.text || '').trim()) return false
+  const { startAt, endAt } = settings
+  if (!isValidSpecialMarqueeSchedule(startAt, endAt)) return false
+  if (!startAt && !endAt) return true
+
+  const current = taiwanMinuteStamp(now)
+  return current >= startAt && current < endAt
 }
 
 export function clampFontSize(value, fallback = 16, min = 10, max = 60) {

@@ -6,7 +6,7 @@
     <div class="form-group chk-group">
       <label class="icon-toggle">
         <input type="checkbox" v-model="settings.isVisible" class="large-checkbox" />
-        👁️ 啟用/顯示跑馬燈
+        👁️ 啟用第一條跑馬燈
       </label>
     </div>
 
@@ -64,12 +64,12 @@
     </button>
 
     <section class="special-editor">
-      <h3>✨ 限時特殊跑馬燈</h3>
-      <p class="help-text">在一般跑馬燈下方顯示；開始與結束時間均以台灣時間計算，未到時間或過期時自動隱藏。</p>
-      <label class="icon-toggle"><input type="checkbox" v-model="specialSettings.isVisible" class="large-checkbox" />啟用特殊跑馬燈</label>
+      <h3>第二條跑馬燈</h3>
+      <p class="help-text">顯示在第一條跑馬燈下方。起訖時間都留空時會持續顯示，也可設定台灣時間的起訖區間。</p>
+      <label class="icon-toggle"><input type="checkbox" v-model="specialSettings.isVisible" class="large-checkbox" />啟用第二條跑馬燈</label>
       <div class="form-group">
         <label for="special-marquee-text">公告內容</label>
-        <input id="special-marquee-text" v-model="specialSettings.text" type="text" class="custom-input" placeholder="輸入限時公告" />
+        <input id="special-marquee-text" v-model="specialSettings.text" type="text" class="custom-input" placeholder="輸入第二條公告" />
       </div>
       <div class="settings-grid">
         <div class="form-group"><label for="special-marquee-start">開始（台灣時間）</label><input id="special-marquee-start" v-model="specialSettings.startAt" type="datetime-local" class="custom-input" /></div>
@@ -80,19 +80,19 @@
         <div class="form-group"><label>背景顏色</label><input v-model="specialSettings.bgColor" type="color" class="color-input" /></div>
       </div>
       <div class="preview-box">
-        <h4>預覽（儲存後只在指定時間顯示）</h4>
+        <h4>第二條跑馬燈預覽</h4>
         <div class="marquee-preview-container special-preview" :style="{ backgroundColor: specialSettings.bgColor, color: specialSettings.color, '--mq-speed': specialSettings.speed + 's' }">
-          <div :class="['marquee-content', `effect-${specialSettings.effect}`]">{{ specialSettings.text || '（請輸入限時公告）' }}</div>
+          <div :class="['marquee-content', `effect-${specialSettings.effect}`]">{{ specialSettings.text || '（請輸入第二條公告）' }}</div>
         </div>
       </div>
-      <button type="button" @click="saveSpecialSettings" class="save-btn" :disabled="isSavingSpecial">{{ isSavingSpecial ? '儲存中...' : '💾 儲存限時特殊跑馬燈' }}</button>
+      <button type="button" @click="saveSpecialSettings" class="save-btn" :disabled="isSavingSpecial">{{ isSavingSpecial ? '儲存中...' : '💾 儲存第二條跑馬燈' }}</button>
     </section>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { validTaiwanDateTime } from '../utils/homeDisplaySettings.js'
+import { isValidSpecialMarqueeSchedule } from '../utils/homeDisplaySettings.js'
 const supabase = useSupabaseClient()
 
 const isSaving = ref(false)
@@ -132,15 +132,15 @@ const saveSettings = async () => {
 }
 const saveSpecialSettings = async () => {
   const value = specialSettings.value
-  if (value.isVisible && (!value.text.trim() || !validTaiwanDateTime(value.startAt) || !validTaiwanDateTime(value.endAt) || value.startAt >= value.endAt)) {
-    alert('請輸入公告內容，並確認台灣時間的結束日期時間晚於開始日期時間。')
+  if (value.isVisible && (!String(value.text || '').trim() || !isValidSpecialMarqueeSchedule(value.startAt, value.endAt))) {
+    alert('請輸入公告內容。起訖時間可同時留空，或填寫完整區間且結束時間須晚於開始時間。')
     return
   }
   isSavingSpecial.value = true
   const payload = { ...value, text: String(value.text || '').trim(), speed: Math.min(60, Math.max(1, Number(value.speed) || 15)) }
   const { error } = await supabase.from('system_settings').upsert({ setting_key: 'special_marquee_settings', setting_value: payload }, { onConflict: 'setting_key' })
-  if (error) alert('❌ 限時跑馬燈儲存失敗')
-  else { specialSettings.value = payload; alert('✅ 限時跑馬燈已儲存') }
+  if (error) alert('❌ 第二條跑馬燈儲存失敗')
+  else { specialSettings.value = payload; alert('✅ 第二條跑馬燈已儲存') }
   isSavingSpecial.value = false
 }
 </script>

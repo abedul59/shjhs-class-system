@@ -13,6 +13,7 @@
     <div class="board-editor-container print-hide">
       <div class="view-tabs">
         <button :class="['tab-btn', { active: activeTab === 'manage' }]" @click="activeTab = 'manage'">📝 發布與管理</button>
+        <button :class="['tab-btn', { active: activeTab === 'mobilePreview' }]" @click="openMobilePreview(false)">📱 手機預覽</button>
         <button :class="['tab-btn', { active: activeTab === 'email' }]" @click="activeTab = 'email'">📧 信件推播設定</button>
         <button :class="['tab-btn', { active: activeTab === 'print' }]" @click="activeTab = 'print'">🖨️ 紙本列印設定</button>
         <button :class="['tab-btn', { active: activeTab === 'history' }]" @click="activeTab = 'history'">📅 歷史紀錄查詢</button>
@@ -67,6 +68,7 @@
             </div>
 
             <div class="form-actions">
+              <button type="button" class="btn-outline-primary" :disabled="!newNotice.content" @click="openMobilePreview(true)">📱 預覽編輯中的須知</button>
               <button v-if="editingNoticeId" @click="cancelEditNotice" class="cancel-btn auto-width-btn">取消編輯</button>
               <button @click="addNotice" class="add-btn auto-width-btn" :disabled="!newNotice.content || isSaving">
                 {{ isSaving ? '處理中...' : (editingNoticeId ? '💾 儲存修改' : '➕ 儲存並發布須知') }}
@@ -118,6 +120,17 @@
           </div>
         </div>
       </div>
+
+      <section v-if="activeTab === 'mobilePreview'" class="mobile-notice-preview">
+        <h4 class="section-title">📱 {{ previewDraft ? '編輯中的須知' : '今日刊登的須知' }}</h4>
+        <p v-if="previewDraft" class="help-text">正在預覽目前編輯的內容，儲存後會依你設定的日期及顯示狀態刊登。</p>
+        <p v-else-if="!isVisibleOnIndex" class="help-text">首頁家長須知目前已停用。這裡仍可預覽今日有效的內容。</p>
+        <p v-if="isLoading || previewNamesLoading" role="status">載入預覽中…</p>
+        <p v-else-if="previewNamesError" role="alert">無法載入學生隱藏姓名。請重新開啟預覽。</p>
+        <div v-else class="phone-notice-frame">
+          <ParentNoticeBoard :parent-notices="mobilePreviewNotices" :privacy-filter="previewPrivacyFilter" mobile-preview />
+        </div>
+      </section>
 
       <!-- ==================== 📧 信件推播設定 ==================== -->
       <div v-show="activeTab === 'email'" class="email-editor-section">
@@ -307,6 +320,8 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import ParentNoticeBoard from '../../components/home/ParentNoticeBoard.vue'
+import { useFormatters } from '../composables/useFormatters.js'
 import { removePrintUrls, escapePrintHtml, normalizePrintQrCodes, isPrintQrUrl, collectPrintQrSources } from '../utils/noticePrint.js'
 const supabase = useSupabaseClient()
 
@@ -326,6 +341,29 @@ const editingNoticeId = ref(null)
 const newNoticeEditorRef = ref(null)
 
 const newNotice = ref({ content: '', startDate: todayISO, endDate: '', isHidden: false, links: [] })
+
+const previewDraft = ref(false)
+const previewNames = ref(null)
+const previewNamesLoading = ref(false)
+const previewNamesError = ref(false)
+const { privacyFilter: previewPrivacyFilter } = useFormatters(false, previewNames)
+
+const openMobilePreview = async (draft) => {
+  previewDraft.value = draft
+  activeTab.value = 'mobilePreview'
+  if (previewNames.value || previewNamesLoading.value) return
+  previewNamesLoading.value = true
+  previewNamesError.value = false
+  try {
+    const { data, error } = await supabase.from('students').select('real_name, hidden_name')
+    if (error) throw error
+    previewNames.value = data || []
+  } catch {
+    previewNamesError.value = true
+  } finally {
+    previewNamesLoading.value = false
+  }
+}
 
 const isSendingEmail = ref(false)
 const isSavingNoticeTemplate = ref(false)
@@ -465,6 +503,14 @@ const isActiveToday = (startDate, endDate) => {
   const endOk = !endDate || endDate >= todayISO
   return startOk && endOk
 }
+
+const mobilePreviewNotices = computed(() => {
+  if (previewDraft.value) {
+    const draft = newNotice.value
+    return [{ ...draft, links: draft.links.filter(link => link.url.trim()) }]
+  }
+  return notices.value.filter(notice => !notice.isHidden && isActiveToday(notice.startDate, notice.endDate))
+})
 
 const stripHtmlToPlainText = (html) => {
   if (!html) return ''
@@ -846,6 +892,17 @@ const importJSON = (event) => {
 </script>
 
 <style scoped>
+.phone-notice-frame {
+  width: min(100%, 390px);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  background: #f8fafc;
+  overflow-x: auto;
+}
+
 .admin-board-container { font-family: sans-serif; padding-bottom: 30px;}
 .table-header { border-bottom: 2px solid #e2e8f0; padding-bottom: 15px; margin-bottom: 20px; } 
 .table-header h3 { margin: 0; color: #334155; font-size: 1.4rem;}

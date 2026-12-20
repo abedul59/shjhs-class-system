@@ -1,5 +1,5 @@
 <template>
-  <div v-if="marqueeData?.isVisible && marqueeData?.text" class="marquee-widget" :class="{ 'special-marquee': special }" :style="cssVars" :aria-label="special ? '限時特別公告' : '班級公告'">
+  <div v-if="marqueeData?.isVisible && marqueeData?.text" class="marquee-widget" :class="{ 'special-marquee': special }" :style="cssVars" :aria-label="special ? '第二條班級公告' : '班級公告'">
     <div :class="['marquee-text', `effect-${marqueeData.effect}`]">
       {{ marqueeData.text }}
     </div>

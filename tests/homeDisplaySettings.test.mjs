@@ -25,3 +25,14 @@ test('special marquee appears only within a valid Taiwan time range', () => {
   assert.equal(validTaiwanDateTime('2026-02-29T10:00'), false)
   assert.equal(clampFontSize(100, 18, 12, 40), 40)
 })
+
+test('second marquee can stay visible without a schedule and rejects an incomplete range', () => {
+  const now = Date.parse('2026-12-11T00:00:00Z')
+  const settings = { isVisible: true, text: '班級公告' }
+  assert.equal(isSpecialMarqueeActive(settings, now), true)
+  assert.equal(isSpecialMarqueeActive({ ...settings, startAt: '', endAt: '' }, now), true)
+  assert.equal(isSpecialMarqueeActive({ ...settings, startAt: '2026-12-11T07:30' }, now), false)
+  assert.equal(isSpecialMarqueeActive({ ...settings, endAt: '2026-12-11T08:30' }, now), false)
+  assert.equal(isSpecialMarqueeActive({ ...settings, isVisible: false }, now), false)
+  assert.equal(isSpecialMarqueeActive({ ...settings, text: ' ' }, now), false)
+})
