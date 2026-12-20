@@ -3,59 +3,12 @@
     
     <div class="table-header">
       <h3>💬 班級私訊管理</h3>
-      <div class="header-actions">
-        <button @click="exportData('json')" class="btn-outline">📤 匯出 JSON</button>
-        <button @click="exportData('csv')" class="btn-outline">📤 匯出 CSV</button>
-        <label class="btn-outline" style="cursor: pointer;">
-          📥 匯入紀錄
-          <input type="file" accept=".json,.csv" style="display:none" @change="importData" />
-        </label>
-      </div>
-    </div>
-
-    <!-- 💡 資料庫異動通知設定區塊 (寄給導師自己) -->
-    <div class="notify-settings-section">
-      <div class="editor-header">
-        <h4 style="margin: 0; color: #1e293b;">📧 系統私訊異動通知設定 (寄給導師)</h4>
-        <button @click="saveNotifySettings" class="save-template-btn" :disabled="isSavingNotifySettings">
-          {{ isSavingNotifySettings ? '儲存中...' : '💾 儲存設定與範本' }}
-        </button>
-      </div>
-      <p class="help-text" style="margin-top: 5px;">當您在後台對私訊紀錄進行「新增、修改、刪除」時，系統會自動寄信通知您作為備份。</p>
-      
-      <div class="form-group" style="margin-bottom: 15px;">
-        <label>接收通知信箱：</label>
-        <input type="email" v-model="notifyEmail" class="edit-input" placeholder="請輸入您要接收通知的 Email (留空則不發送通知)" />
-      </div>
-      
-      <div class="email-flex-container">
-        <div class="email-form-col">
-          <p class="help-text" style="margin-bottom: 8px;">💡 可使用變數：<span class="var-tag" v-pre>{{異動類型}}</span>、<span class="var-tag" v-pre>{{相關對象}}</span>、<span class="var-tag" v-pre>{{當下時間}}</span></p>
-          <div class="form-group">
-            <label>信件主旨：</label>
-            <input type="text" v-model="notifySubject" class="edit-input" />
-          </div>
-          <div class="form-group">
-            <label>信件內容：(系統鎖定為純文字發送)</label>
-            <textarea v-model="notifyContent" rows="5" class="edit-input textarea-input"></textarea>
-          </div>
-        </div>
-        
-        <div class="email-preview-col">
-          <h5 style="margin: 0 0 10px 0; color: #334155; font-size: 1rem;">👀 實際信件預覽</h5>
-          <div class="preview-box plain-text-preview">
-            <div class="preview-subject"><strong>主旨：</strong> {{ previewNotifySubject }}</div>
-            <div class="preview-body">{{ previewNotifyContent }}</div>
-          </div>
-        </div>
-        <PrivateMediaThread :student-id="mediaStudentId" :chat-type="mediaChatType" teacher @media-read="loadMediaCounts" />
-      </div>
     </div>
 
     <div class="chat-selector">
-      <label>切換對話頻道：</label>
-      <select v-model="activeChatThread" @change="markCurrentThreadAsRead">
-        <option value="" disabled selected>請選擇要查看的對話...</option>
+      <label for="admin-message-channel">對話對象</label>
+      <select id="admin-message-channel" v-model="activeChatThread" :disabled="isSending" @change="markCurrentThreadAsRead">
+        <option value="" disabled>請選擇要查看的對話...</option>
         
         <optgroup label="👨‍👩‍👧 家長群">
           <option v-for="s in students" :key="'p-'+s.id" :value="s.id+'_家長'">
@@ -72,11 +25,11 @@
     </div>
 
     <div v-if="!activeChatThread" class="empty-prompt">
-      👈 請從上方選擇一個對話群組來查看與回覆訊息。
+      請選擇一位家長或學生來查看與回覆私訊。
     </div>
     
     <div v-else class="chat-window">
-      <div class="chat-container" id="adminChatContainer">
+      <div ref="chatContainer" class="chat-container" tabindex="0" role="region" aria-label="對話紀錄">
         <div v-if="filteredMessages.length === 0" class="empty">此頻道目前尚無通訊紀錄</div>
         
         <div v-for="msg in filteredMessages" :key="msg.id" 
@@ -110,18 +63,29 @@
         </div>
       </div>
       
-      <!-- 💡 修正：將單行 input 改為支援多行換行的 textarea，並移除 @keyup.enter 綁定 -->
-      <div class="reply-box">
-        <textarea 
-          v-model="replyContent" 
-          placeholder="輸入您的回覆... (按 Enter 可換行，點擊右方按鈕傳送)" 
+      <form class="reply-box" @submit.prevent="sendReply">
+        <p v-if="sendError" class="reply-error" role="alert">{{ sendError }}</p>
+        <textarea
+          v-model="replyContent"
+          aria-label="回覆內容"
+          placeholder="輸入回覆，可換行"
           rows="3"
           class="reply-textarea"
+          :readonly="isSending"
         ></textarea>
-        <button @click="sendReply" class="send-reply-btn" :disabled="isSending">📤 傳送私訊</button>
-      </div>
+        <button type="submit" class="send-reply-btn" :disabled="isSending || !replyContent.trim()">
+          {{ isSending ? '傳送中…' : '傳送私訊' }}
+        </button>
+      </form>
+    </div>
 
-      <!-- 信件推播設定區塊 (寄給家長/學生) -->
+    <details v-if="activeChatThread" class="message-tools">
+      <summary>圖片與影片</summary>
+      <PrivateMediaThread :student-id="mediaStudentId" :chat-type="mediaChatType" teacher @media-read="loadMediaCounts" />
+    </details>
+
+    <details v-if="activeChatThread" class="message-tools">
+      <summary>寄送新私訊的 Email 通知</summary>
       <div class="email-editor-section">
         <div class="editor-header">
           <h4>📧 寄送「新私訊提醒」信件通知家長/學生</h4>
@@ -180,8 +144,55 @@
           {{ isSendingEmail ? '正在安全間隔發送中，請勿關閉視窗...' : `📧 確認獨立發送通知給選取的 ${selectedRecipientsCount} 人` }}
         </button>
       </div>
+    </details>
 
-    </div>
+    <details class="message-tools">
+      <summary>導師異動通知與紀錄匯入／匯出</summary>
+      <div class="header-actions">
+        <button @click="exportData('json')" class="btn-outline">📤 匯出 JSON</button>
+        <button @click="exportData('csv')" class="btn-outline">📤 匯出 CSV</button>
+        <label class="btn-outline" style="cursor: pointer;">
+          📥 匯入紀錄
+          <input type="file" accept=".json,.csv" style="display:none" @change="importData" />
+        </label>
+      </div>
+      <div class="notify-settings-section">
+        <div class="editor-header">
+          <h4 style="margin: 0; color: #1e293b;">📧 系統私訊異動通知設定 (寄給導師)</h4>
+          <button @click="saveNotifySettings" class="save-template-btn" :disabled="isSavingNotifySettings">
+            {{ isSavingNotifySettings ? '儲存中...' : '💾 儲存設定與範本' }}
+          </button>
+        </div>
+        <p class="help-text" style="margin-top: 5px;">當您在後台對私訊紀錄進行「新增、修改、刪除」時，系統會自動寄信通知您作為備份。</p>
+
+        <div class="form-group" style="margin-bottom: 15px;">
+          <label>接收通知信箱：</label>
+          <input type="email" v-model="notifyEmail" class="edit-input" placeholder="請輸入您要接收通知的 Email (留空則不發送通知)" />
+        </div>
+
+        <div class="email-flex-container">
+          <div class="email-form-col">
+            <p class="help-text" style="margin-bottom: 8px;">💡 可使用變數：<span class="var-tag" v-pre>{{異動類型}}</span>、<span class="var-tag" v-pre>{{相關對象}}</span>、<span class="var-tag" v-pre>{{當下時間}}</span></p>
+            <div class="form-group">
+              <label>信件主旨：</label>
+              <input type="text" v-model="notifySubject" class="edit-input" />
+            </div>
+            <div class="form-group">
+              <label>信件內容：(系統鎖定為純文字發送)</label>
+              <textarea v-model="notifyContent" rows="5" class="edit-input textarea-input"></textarea>
+            </div>
+          </div>
+
+          <div class="email-preview-col">
+            <h5 style="margin: 0 0 10px 0; color: #334155; font-size: 1rem;">👀 實際信件預覽</h5>
+            <div class="preview-box plain-text-preview">
+              <div class="preview-subject"><strong>主旨：</strong> {{ previewNotifySubject }}</div>
+              <div class="preview-body">{{ previewNotifyContent }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </details>
   </div>
 </template>
 
@@ -201,7 +212,13 @@ const loadMediaCounts = async () => {
     mediaUnreadCounts.value = result.counts
   } catch { mediaUnreadCounts.value = {} }
 }
-const replyContent = ref('')
+const replyDrafts = ref({})
+const replyContent = computed({
+  get: () => replyDrafts.value[activeChatThread.value] || '',
+  set: content => { replyDrafts.value[activeChatThread.value] = content }
+})
+const chatContainer = ref(null)
+const sendError = ref('')
 const isSending = ref(false)
 
 const editingMsgId = ref(null)
@@ -298,6 +315,9 @@ onMounted(async () => {
 })
 
 watch(activeChatThread, (newVal) => {
+  sendError.value = ''
+  cancelEdit()
+  scrollToBottom()
   if (!newVal) return
   const [targetId, targetType] = newVal.split('_')
   availableRecipients.value.forEach(p => {
@@ -378,25 +398,33 @@ const saveNotifySettings = async () => {
 }
 
 const sendReply = async () => {
-  if (!replyContent.value.trim() || !activeChatThread.value) return
+  if (isSending.value || !replyContent.value.trim() || !activeChatThread.value) return
+  const thread = activeChatThread.value
+  const [targetId, targetType] = thread.split('_')
+  const targetName = getTargetName()
   isSending.value = true
-  const [targetId, targetType] = activeChatThread.value.split('_')
-  
-  await supabase.from('private_messages').insert({ 
-    student_id: targetId, 
-    chat_type: targetType, 
-    sender_role: '導師', 
-    content: replyContent.value,
-    is_read_by_teacher: true 
-  })
-  
-  replyContent.value = ''
-  await fetchData()
-  scrollToBottom()
-  
-  notifyTeacher('新增回覆', getTargetName())
-  
-  isSending.value = false
+  sendError.value = ''
+
+  try {
+    const { error } = await supabase.from('private_messages').insert({
+      student_id: targetId,
+      chat_type: targetType,
+      sender_role: '導師',
+      content: replyContent.value,
+      is_read_by_teacher: true
+    })
+    if (error) throw error
+    delete replyDrafts.value[thread]
+    await fetchData()
+    scrollToBottom()
+    void notifyTeacher('新增回覆', targetName)
+  } catch {
+    sendError.value = replyDrafts.value[thread]
+      ? '私訊傳送失敗，回覆已保留，請重試。'
+      : '私訊已傳送，重新載入對話時發生問題。'
+  } finally {
+    isSending.value = false
+  }
 }
 
 const sendNoticeEmail = async () => {
@@ -506,9 +534,9 @@ const markCurrentThreadAsRead = async () => {
 }
 
 const scrollToBottom = () => {
-  nextTick(() => { 
-    const c = document.getElementById('adminChatContainer'); 
-    if (c) c.scrollTop = c.scrollHeight 
+  nextTick(() => {
+    const container = chatContainer.value
+    if (container) container.scrollTop = container.scrollHeight
   })
 }
 
@@ -581,7 +609,7 @@ const importData = (e) => {
 .admin-messages-panel { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; font-family: sans-serif; }
 .table-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 15px; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;}
 .table-header h3 { margin: 0; color: #334155; font-size: 1.4rem; }
-.header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.header-actions { margin: 12px 0; display: flex; gap: 10px; flex-wrap: wrap; }
 .btn-outline { background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; padding: 8px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 0.95rem; }
 .btn-outline:hover { background: #e2e8f0; color: #1e293b; }
 .btn-outline-small { background: white; border: 1px solid #cbd5e1; color: #475569; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 0.85rem;}
@@ -628,8 +656,8 @@ const importData = (e) => {
 .save-btn { background: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; font-weight: bold;}
 
 /* 💡 修正：多行輸入框樣式 */
-.reply-box { display: flex; padding: 15px; background: white; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; gap: 15px; align-items: stretch; }
-.reply-textarea { flex: 1; padding: 12px 15px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1.1rem; transition: 0.2s; resize: vertical; font-family: inherit; line-height: 1.5; }
+.reply-box { display: flex; flex-wrap: wrap; padding: 15px; background: white; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; gap: 15px; align-items: stretch; }
+.reply-textarea { flex: 1; min-width: 0; padding: 12px 15px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1.1rem; transition: 0.2s; resize: vertical; font-family: inherit; line-height: 1.5; }
 .reply-textarea:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); }
 .send-reply-btn { background: #3b82f6; color: white; border: none; padding: 0 25px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 1.1rem; transition: 0.2s; white-space: nowrap;}
 .send-reply-btn:hover:not(:disabled) { background: #2563eb; }
@@ -670,13 +698,36 @@ const importData = (e) => {
 .email-btn:hover:not(:disabled) { background: #d97706; }
 .email-btn:disabled { background: #cbd5e1; cursor: not-allowed; }
 
+.message-tools { margin-top: 12px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 14px; }
+.message-tools summary { padding: 12px 0; font-weight: bold; color: #334155; cursor: pointer; }
+.reply-error { flex-basis: 100%; margin: 0; color: #b91c1c; }
+.chat-container:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+
 @media (max-width: 768px) {
-  .admin-messages-panel { padding: 15px; }
-  .chat-selector select { width: 100%; }
-  .chat-bubble { max-width: 85%; }
-  .reply-box { flex-direction: column; }
-  .send-reply-btn { padding: 15px; }
+  .admin-messages-panel { padding: 10px; }
+  .table-header { margin-bottom: 10px; padding-bottom: 8px; }
+  .table-header h3 { font-size: 1.2rem; }
+  .chat-selector { padding: 8px; gap: 5px; margin-bottom: 8px; }
+  .chat-selector label { font-size: 0.95rem; }
+  .chat-selector select { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+  .empty-prompt { padding: 24px 12px; margin-top: 8px; font-size: 1rem; }
+  .chat-window { margin-top: 8px; overflow: clip; }
+  .chat-container { height: clamp(140px, 45vh, 400px); height: clamp(140px, 45dvh, 400px); padding: 10px; gap: 10px; }
+  .chat-bubble { box-sizing: border-box; min-width: 0; max-width: 94%; padding: 8px 10px; }
+  .msg-info { flex-wrap: wrap; column-gap: 12px; row-gap: 2px; margin-bottom: 4px; }
+  .msg-content { font-size: 1rem; overflow-wrap: anywhere; }
+  .msg-actions { margin-top: 4px; opacity: 1; }
+  .action-icon, .edit-actions button { min-height: 44px; min-width: 44px; }
+  .reply-box { position: sticky; bottom: 0; z-index: 1; flex-direction: column; padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); gap: 6px; }
+  .reply-textarea { flex: none; width: 100%; box-sizing: border-box; padding: 8px; font-size: 16px; }
+  .send-reply-btn { min-height: 44px; padding: 8px 12px; font-size: 1rem; }
+  .reply-error { flex-basis: auto; }
+  .message-tools summary { min-height: 44px; box-sizing: border-box; }
+  .notify-settings-section, .email-editor-section { padding: 10px; }
   .email-flex-container { flex-direction: column; }
+  .preview-body, .r-email { overflow-wrap: anywhere; }
+  .recipient-info { min-width: 0; }
+  .recipients-grid { grid-template-columns: minmax(0, 1fr); }
   .email-btn { padding: 12px; font-size: 1.05rem; }
 }
 </style>

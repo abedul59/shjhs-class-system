@@ -9,10 +9,18 @@
       </div>
     </div>
 
-    <div v-else class="dashboard">
+    <div v-else class="dashboard" :class="{ 'messages-dashboard': currentTab === 'messages' }">
       <header class="admin-header">
         <h2>📊 班級數據中心 (導師專用)</h2>
-        <div class="header-buttons">
+        <button
+          v-if="currentTab === 'messages'"
+          type="button"
+          class="mobile-admin-menu"
+          aria-controls="admin-navigation"
+          :aria-expanded="messageMenuOpen"
+          @click="messageMenuOpen = !messageMenuOpen"
+        >{{ messageMenuOpen ? '收起後台選單' : '後台選單' }}</button>
+        <div id="admin-navigation" class="header-buttons" :class="{ 'message-menu-open': messageMenuOpen }">
           <button @click="currentTab = 'board'" :class="{ active: currentTab === 'board' }">📢 家長須知事項推播</button>          
           <button @click="currentTab = 'parentAnnouncements'" :class="{ active: currentTab === 'parentAnnouncements' }">📌 家長公佈欄</button>
           
@@ -90,12 +98,14 @@
 
 <script setup>
 import { beginVisitorSession, endVisitorSession, resumeVisitorSession } from '../utils/visitorTrackingClient.js'
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 
 const supabase = useSupabaseClient()
 const isUnlocked = ref(false)
 const passwordInput = ref('')
 const currentTab = ref('board')
+const messageMenuOpen = ref(false)
+watch(currentTab, () => { messageMenuOpen.value = false })
 
 onMounted(() => {
   if (sessionStorage.getItem('main_admin_logged_in') === 'true') {
@@ -181,4 +191,14 @@ const handleLogout = async () => {
 .back-btn { text-decoration: none; padding: 8px 15px; border-radius: 6px; font-weight: bold; background: #ef4444; color: white; display: inline-block; transition: 0.2s; }
 .back-btn:hover { background: #dc2626; }
 .data-table { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+.mobile-admin-menu { display: none; }
+
+@media (max-width: 768px) {
+  .messages-dashboard { padding: 6px; }
+  .messages-dashboard .data-table { padding: 0; }
+  .messages-dashboard .admin-header { padding: 8px; margin-bottom: 6px; gap: 6px; }
+  .messages-dashboard .admin-header h2 { font-size: 1rem; margin: 0; }
+  .messages-dashboard .header-buttons:not(.message-menu-open) { display: none; }
+  .mobile-admin-menu { display: block; min-height: 44px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #334155; font: inherit; }
+}
 </style>
