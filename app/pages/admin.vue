@@ -32,7 +32,7 @@
           <button @click="currentTab = 'contact'" :class="{ active: currentTab === 'contact' }">⭐ 今日聯絡簿管理</button>
 
           <button @click="currentTab = 'messages'" :class="{ active: currentTab === 'messages' }">💬 家長和學生私訊管理</button>
-          <button @click="currentTab = 'classChat'" :class="{ active: currentTab === 'classChat' }">💬 全班聊天室備份</button>
+          <button @click="currentTab = 'classChat'" :class="{ active: currentTab === 'classChat' }">💬 全班聊天室設定與匯出</button>
           <button @click="currentTab = 'attendance'" :class="{ active: currentTab === 'attendance' }">⏰ 學生遲到管理</button>
           <button @click="currentTab = 'homework'" :class="{ active: currentTab === 'homework' }">📚 作業繳交推播與科任密碼設定</button>
           <button @click="currentTab = 'students'" :class="{ active: currentTab === 'students' }">👩‍🎓 學生資料名單管理</button>

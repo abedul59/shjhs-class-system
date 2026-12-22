@@ -1,14 +1,22 @@
 <template>
   <section class="chat-backup">
-    <h3>全班即時聊天室備份</h3>
-    <p>匯出包含發言時間、身分、名稱及內容的完整 JSON 備份。</p>
+    <h3>全班即時聊天室</h3>
+    <p>聊天室設定、編輯與刪除訊息，請以導師身分進入聊天室操作。</p>
+    <NuxtLink to="/class-chat" class="open-chat">進入聊天室與設定</NuxtLink>
+    <h4>匯出全部訊息</h4>
+    <label class="format">檔案格式
+      <select v-model="format" :disabled="busy">
+        <option value="csv">Excel 可開啟（CSV）</option>
+        <option value="json">完整備份（JSON）</option>
+      </select>
+    </label>
     <button v-if="!needsLogin" type="button" :disabled="busy" @click="exportMessages">
-      {{ busy ? '匯出中…' : '下載全部聊天訊息' }}
+      {{ busy ? '匯出中…' : '匯出全部訊息' }}
     </button>
     <form v-else novalidate @submit.prevent="loginAndExport">
       <input id="chat-export-code" v-model="password" type="password" aria-label="導師驗證"
         autocomplete="off" required :disabled="busy" />
-      <button type="submit" :disabled="busy">{{ busy ? '匯出中…' : '驗證並下載備份' }}</button>
+      <button type="submit" :disabled="busy">{{ busy ? '匯出中…' : '驗證並匯出' }}</button>
     </form>
     <p v-if="notice" role="status">{{ notice }}</p>
   </section>
@@ -16,38 +24,13 @@
 
 <script setup>
 import { ref } from 'vue'
-import { taiwanDateISO } from '../utils/examSchedule.js'
+import { exportClassChat } from '../utils/classChatExport.js'
 
+const format = ref('csv')
 const busy = ref(false)
 const needsLogin = ref(false)
 const password = ref('')
 const notice = ref('')
-
-async function downloadBackup() {
-  const chunks = ['{"version":1,"exportedAt":', JSON.stringify(new Date().toISOString()), ',"messages":[']
-  let count = 0
-  let after = 0
-  let through
-  while (true) {
-    const result = await $fetch('/api/class-chat/messages', { query: { mode: 'export', after, through }, retry: 0 })
-    through = result.through
-    if (result.messages.length) {
-      if (count) chunks.push(',')
-      chunks.push(JSON.stringify(result.messages).slice(1, -1))
-      count += result.messages.length
-      after = result.messages.at(-1).id
-    }
-    if (!result.hasMore) break
-  }
-  chunks.push(']}')
-  const url = URL.createObjectURL(new Blob(chunks, { type: 'application/json' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `全班聊天室備份-${taiwanDateISO()}.json`
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-  notice.value = `已匯出 ${count} 則訊息。`
-}
 
 async function runExport(verify = false) {
   busy.value = true
@@ -59,7 +42,7 @@ async function runExport(verify = false) {
       })
       password.value = ''
     }
-    await downloadBackup()
+    notice.value = `已匯出 ${await exportClassChat(format.value)} 則訊息。`
     needsLogin.value = false
   } catch (err) {
     const code = err.statusCode ?? err.response?.status
@@ -79,8 +62,8 @@ const loginAndExport = () => runExport(true)
 <style scoped>
 .chat-backup { max-width: 560px; margin: auto; color: #243b43; }
 .chat-backup p { line-height: 1.5; }
-form { display: grid; gap: 8px; }
-input { box-sizing: border-box; width: 100%; min-height: 44px; font: inherit; font-size: 16px; padding: 8px; border: 1px solid #8ea6ad; border-radius: 8px; }
-button { border: 0; border-radius: 8px; background: #126655; color: white; min-height: 44px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+form, .format { display: grid; gap: 8px; margin-bottom: 10px; }
+input, select { box-sizing: border-box; width: 100%; min-height: 44px; font: inherit; font-size: 16px; padding: 8px; border: 1px solid #8ea6ad; border-radius: 8px; }
+button, .open-chat { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border: 0; border-radius: 8px; background: #126655; color: white; min-height: 44px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: .6; }
 </style>

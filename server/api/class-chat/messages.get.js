@@ -3,7 +3,7 @@ import { mediaClient } from '../../utils/privateMessageMedia.js'
 import { readClassChatSession } from '../../utils/classChatAuth.js'
 import {
   CHAT_COLUMNS, CHAT_PAGE_SIZE, CLASS_CHAT_TABLE, EXPORT_PAGE_SIZE,
-  publicChatMessage, readChatCursor, requireChatData, requireChatTeacher
+  publicChatMessage, readChatCursor, readChatSettings, requireChatData, requireChatOpen, requireChatTeacher
 } from '../../utils/classChat.js'
 
 export default defineEventHandler(async event => {
@@ -22,12 +22,15 @@ export default defineEventHandler(async event => {
     return { through: end, messages: rows, hasMore: rows.length === EXPORT_PAGE_SIZE && rows.at(-1).id < end }
   }
 
+  const settings = await readChatSettings(db)
+  requireChatOpen(identity, settings)
   const cursor = readChatCursor(before)
   let query = db.from(CLASS_CHAT_TABLE).select(CHAT_COLUMNS).order('id', { ascending: false }).limit(CHAT_PAGE_SIZE + 1)
   if (cursor !== undefined) query = query.lt('id', cursor)
   const rows = requireChatData(await query)
   return {
     role: identity.role,
+    settings,
     messages: rows.slice(0, CHAT_PAGE_SIZE).reverse().map(row => publicChatMessage(row, identity)),
     hasOlder: rows.length > CHAT_PAGE_SIZE
   }
