@@ -15,6 +15,9 @@
       <label class="toggle-item" :class="{ 'is-disabled': !settings.studentMsg }">
         <input type="checkbox" v-model="settings.studentMsg"> 💬 學生私訊
       </label>
+      <label class="toggle-item" :class="{ 'is-disabled': !settings.classChat }">
+        <input type="checkbox" v-model="settings.classChat"> 💬 全班即時聊天室
+      </label>
       <label class="toggle-item" :class="{ 'is-disabled': !settings.assignments }">
         <input type="checkbox" v-model="settings.assignments"> 📚 作業管理
       </label>
@@ -64,7 +67,7 @@ const supabase = useSupabaseClient()
 
 const isSaving = ref(false)
 const settings = ref({
-  parentBind: true, parentMsg: true, studentMsg: true, assignments: true, 
+  parentBind: true, parentMsg: true, studentMsg: true, classChat: true, assignments: true,
   discipline: true, hygiene: true, sports: true, seats: true, smallSeatMap: true, schedule: true, exams: true, emergency: true, admin: true
 })
 
