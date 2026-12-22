@@ -1,6 +1,6 @@
 import { checkMediaRequest, privateResponse, verifyMediaIdentity } from '../../utils/privateMediaAuth.js'
 import { mediaClient } from '../../utils/privateMessageMedia.js'
-import { clearClassChatSession, matchesClassChatTeacherCode, writeClassChatSession } from '../../utils/classChatAuth.js'
+import { clearClassChatSession, writeClassChatSession } from '../../utils/classChatAuth.js'
 import { CLASS_CHAT_TABLE, requireChatData } from '../../utils/classChat.js'
 
 const attempts = new Map()
@@ -38,17 +38,10 @@ export default defineEventHandler(async event => {
   const key = JSON.stringify([ip, body.role, body.role === 'student' ? body.studentId : null])
   limitLoginAttempts(key, now)
   const db = mediaClient(config)
-  let identity
-  if (body.role === 'teacher') {
-    if (typeof config.classChatTeacherSecret !== 'string' || config.classChatTeacherSecret.length < 32) {
-      throw createError({ statusCode: 503, statusMessage: 'Class chat teacher access is not configured' })
-    }
-    if (matchesClassChatTeacherCode(body.password, config.classChatTeacherSecret, now)) identity = { role: 'teacher' }
-  } else {
-    identity = await verifyMediaIdentity(db, {
-      role: 'student', studentId: body.studentId, birthday: body.birthday, idLast5: body.idLast5
-    }, now)
-  }
+  // 導師與後台共用同一組密碼設定，日期一律以台灣時間計算
+  const identity = await verifyMediaIdentity(db, body.role === 'teacher'
+    ? { role: 'teacher', password: body.password }
+    : { role: 'student', studentId: body.studentId, birthday: body.birthday, idLast5: body.idLast5 }, now)
   if (!identity) throw createError({ statusCode: 401, statusMessage: 'Identity verification failed' })
   requireChatData(await db.from(CLASS_CHAT_TABLE).select('id').limit(1))
   attempts.delete(key)

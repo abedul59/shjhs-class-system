@@ -5,10 +5,9 @@
     <button v-if="!needsLogin" type="button" :disabled="busy" @click="exportMessages">
       {{ busy ? '匯出中…' : '下載全部聊天訊息' }}
     </button>
-    <form v-else @submit.prevent="loginAndExport">
-      <label for="chat-export-code">聊天室導師每日動態密碼</label>
-      <input id="chat-export-code" v-model="password" type="password" inputmode="numeric" maxlength="12"
-        pattern="[0-9]{12}" autocomplete="off" required :disabled="busy" />
+    <form v-else novalidate @submit.prevent="loginAndExport">
+      <input id="chat-export-code" v-model="password" type="password" aria-label="導師驗證"
+        autocomplete="off" required :disabled="busy" />
       <button type="submit" :disabled="busy">{{ busy ? '匯出中…' : '驗證並下載備份' }}</button>
     </form>
     <p v-if="notice" role="status">{{ notice }}</p>
@@ -66,7 +65,7 @@ async function runExport(verify = false) {
     const code = err.statusCode ?? err.response?.status
     if (code === 401 || code === 403) {
       needsLogin.value = true
-      notice.value = verify ? '驗證未通過或登入已到期，請確認今日密碼。' : '請先驗證導師身分。'
+      notice.value = verify ? '驗證未通過，請再試一次。' : '請先驗證導師身分。'
     } else notice.value = code === 429 ? '嘗試次數過多，請稍後再試。' : '匯出未完成，請稍後重試。'
   } finally {
     busy.value = false

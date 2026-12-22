@@ -13,7 +13,7 @@
         <button v-for="option in loginOptions" :key="option.value" type="button" :aria-pressed="loginRole === option.value"
           :disabled="busy" @click="selectRole(option.value)">{{ option.label }}</button>
       </div>
-      <form class="login-form" @submit.prevent="login">
+      <form class="login-form" novalidate @submit.prevent="login">
         <template v-if="loginRole === 'student'">
           <label for="chat-student">座號與暱稱</label>
           <select id="chat-student" v-model="studentId" required :disabled="busy || loadingStudents">
@@ -28,8 +28,7 @@
           <input id="chat-student-id" v-model="idLast5" type="password" inputmode="numeric" autocomplete="off" maxlength="5" pattern="[0-9]{5}" required :disabled="busy" />
         </template>
         <template v-else>
-          <label for="chat-teacher-code">聊天室導師每日動態密碼</label>
-          <input id="chat-teacher-code" v-model="teacherCode" type="password" inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]{12}" required :disabled="busy" />
+          <input id="chat-teacher-code" v-model="teacherCode" type="password" aria-label="導師登入" autocomplete="off" required :disabled="busy" />
         </template>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <p v-else-if="loginRole === 'student' && rosterError" class="error" role="alert">{{ rosterError }}</p>
@@ -59,7 +58,7 @@
         <button v-if="showLatest" class="quiet-button latest-button" type="button" @click="scrollToLatest">查看最新訊息 ↓</button>
         <p v-if="error || connectionError" class="error" role="status">{{ error || connectionError }}</p>
         <form @submit.prevent="send">
-          <textarea v-model="draft" rows="2" maxlength="1000" aria-label="聊天訊息" placeholder="輸入訊息，可換行" :readonly="sending"></textarea>
+          <textarea v-model="draft" rows="1" maxlength="1000" aria-label="聊天訊息" placeholder="輸入訊息" :readonly="sending"></textarea>
           <button type="submit" class="primary-button" :disabled="sending || busy || !draft.trim()">{{ sending ? '傳送中…' : '傳送' }}</button>
         </form>
       </div>
@@ -73,7 +72,7 @@ import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 useHead({
   title: '全班即時聊天室',
   bodyAttrs: { class: 'class-chat-page' },
-  meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1, interactive-widget=resizes-content' }]
+  meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' }]
 })
 const supabase = useSupabaseClient()
 const loginOptions = [{ value: 'student', label: '學生登入' }, { value: 'teacher', label: '導師登入' }]
@@ -156,7 +155,7 @@ async function login() {
     await openRoom(await api('messages'))
   } catch (err) {
     error.value = status(err) === 429 ? '嘗試次數過多，請稍後再試。'
-      : [400, 401].includes(status(err)) ? '登入資料有誤，請重新確認。'
+      : [400, 401].includes(status(err)) ? '無法登入，請再試一次。'
         : '聊天室目前無法登入，請稍後再試。'
   } finally {
     busy.value = false
@@ -266,6 +265,8 @@ onMounted(async () => {
   }
   if (disposed) return
   timer = setInterval(refresh, 2000)
+  document.addEventListener('visibilitychange', refresh)
+  window.addEventListener('online', refresh)
   try {
     const { data, error: loadError } = await supabase.from('students').select('id, seat_number, hidden_name').order('seat_number')
     if (loadError) throw loadError
@@ -276,7 +277,13 @@ onMounted(async () => {
     loadingStudents.value = false
   }
 })
-onBeforeUnmount(() => { disposed = true; generation++; clearInterval(timer) })
+onBeforeUnmount(() => {
+  disposed = true
+  generation++
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', refresh)
+  window.removeEventListener('online', refresh)
+})
 </script>
 
 <style scoped>
@@ -314,10 +321,26 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .composer { padding: 8px 10px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid #d1e3df; background: #fff; }
 .composer form { display: flex; gap: 8px; align-items: end; }
 .composer button { flex: none; }
-.composer textarea { flex: 1; resize: vertical; max-height: 22dvh; }
+.composer textarea { flex: 1; resize: vertical; max-height: 22dvh; field-sizing: content; }
 .latest-button { margin-bottom: 6px; }
 .error { margin: 0 0 6px; color: #a22826; }
-@media (max-width: 600px) {
-  .room-open { height: 100vh; height: 100dvh; border-radius: 0; }
+/* 手機：滿版、避開瀏海與手勢列，並加大文字與對比，方便戶外使用 */
+@media (max-width: 600px), (max-height: 500px) {
+  .class-chat { width: 100%; min-height: 100vh; min-height: 100dvh; border: 0; border-radius: 0; }
+  .room-open { height: 100vh; height: 100dvh; min-height: 0; }
+  .room-header { padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); }
+  .room-header > div { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .home-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 1rem; white-space: nowrap; }
+  h1 { margin: 0; font-size: 1.15rem; }
+  .login { padding: 20px 16px; }
+  .login-form { gap: 10px; }
+  .login-roles button, .login-form input, .login-form select, .login-form .primary-button { min-height: 52px; font-size: 1.1rem; }
+  .chat-history { padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left)); }
+  .bubble { max-width: 90%; color: #0b1a1b; }
+  .bubble p { font-size: 1.125rem; }
+  .message-meta { font-size: .95rem; }
+  .message-meta time { color: #324646; font-size: .85rem; }
+  .composer { padding: 8px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .composer textarea, .composer form button { min-height: 48px; font-size: 1.1rem; }
 }
 </style>

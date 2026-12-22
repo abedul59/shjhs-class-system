@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac } from 'node:crypto'
 import { createError, deleteCookie, getCookie, setCookie } from 'h3'
 import { taiwanDateISO } from '../../app/utils/examSchedule.js'
 import { createMediaSession, decodeMediaSession, mediaSecret } from './privateMediaAuth.js'
@@ -6,22 +6,9 @@ import { createMediaSession, decodeMediaSession, mediaSecret } from './privateMe
 const cookie = 'class_chat_session'
 const cookieOptions = { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/api/class-chat' }
 
-export function teacherDailyCode(secret, now = Date.now()) {
-  if (typeof secret !== 'string' || secret.length < 32) return null
-  const digest = createHmac('sha256', secret).update('class-chat-teacher-code:' + taiwanDateISO(now)).digest()
-  return String(digest.readBigUInt64BE() % 1_000_000_000_000n).padStart(12, '0')
-}
-
-export function matchesClassChatTeacherCode(value, secret, now = Date.now()) {
-  const expected = teacherDailyCode(secret, now)
-  return Boolean(expected && typeof value === 'string' && /^\d{12}$/.test(value)
-    && timingSafeEqual(Buffer.from(value), Buffer.from(expected)))
-}
-
 function sessionSecret(config, role, now) {
   const scope = role === 'teacher' ? 'teacher:' + taiwanDateISO(now) : 'student'
-  return createHmac('sha256', mediaSecret(config)).update('class-chat-session:' + scope)
-    .update(role === 'teacher' ? config.classChatTeacherSecret || '' : '').digest('hex')
+  return createHmac('sha256', mediaSecret(config)).update('class-chat-session:' + scope).digest('hex')
 }
 
 export function readClassChatSession(event, config, now = Date.now()) {
