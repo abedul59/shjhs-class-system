@@ -1,7 +1,8 @@
 import { checkMediaRequest, privateResponse } from '../../utils/privateMediaAuth.js'
 import { mediaClient } from '../../utils/privateMessageMedia.js'
 import { readClassChatSession } from '../../utils/classChatAuth.js'
-import { CHAT_COLUMNS, CLASS_CHAT_TABLE, publicChatMessage, requireChatData, validateChatContent } from '../../utils/classChat.js'
+import { CHAT_COLUMNS, CLASS_CHAT_TABLE, publicChatMessage, readChatSettings, requireChatData, requireChatPosting, validateChatContent } from '../../utils/classChat.js'
+import { notifyClassChat } from '../../utils/classChatPush.js'
 
 export default defineEventHandler(async event => {
   privateResponse(event)
@@ -15,6 +16,8 @@ export default defineEventHandler(async event => {
     throw createError({ statusCode: 400, statusMessage: 'Invalid message request ID' })
   }
   const db = mediaClient(config)
+  const settings = await readChatSettings(db)
+  requireChatPosting(identity, settings)
   let senderName = '導師'
   if (identity.role === 'student') {
     const student = requireChatData(await db.from('students').select('hidden_name, seat_number')
@@ -37,5 +40,11 @@ export default defineEventHandler(async event => {
     if (previous?.content !== content) throw createError({ statusCode: 409, statusMessage: 'Message request conflict' })
     return { message: publicChatMessage(previous, identity) }
   }
-  return { message: publicChatMessage(requireChatData(inserted), identity) }
+  const message = requireChatData(inserted)
+  // 回應先送出，通知在背景發送；通知失敗不影響留言
+  if (settings.push_enabled) {
+    event.waitUntil(notifyClassChat(db, config, getRequestURL(event).origin, identity, senderName, settings)
+      .catch(error => console.error('Class chat push failed:', error?.message)))
+  }
+  return { message: publicChatMessage(message, identity) }
 })

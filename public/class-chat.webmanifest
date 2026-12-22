@@ -1,0 +1,11 @@
+{
+  "name": "全班即時聊天室",
+  "short_name": "班級聊天室",
+  "id": "/class-chat",
+  "start_url": "/class-chat",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#eaf3f0",
+  "theme_color": "#123c3d",
+  "icons": [{ "src": "/class-chat-icon.png", "sizes": "512x512", "type": "image/png" }]
+}

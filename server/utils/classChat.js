@@ -1,7 +1,9 @@
 import { createError } from 'h3'
 
 export const CLASS_CHAT_TABLE = 'class_chat_messages'
-export const CHAT_COLUMNS = 'id, created_at, sender_role, sender_id, sender_name, content'
+export const CHAT_COLUMNS = 'id, created_at, sender_role, sender_id, sender_name, content, edited_at'
+export const CHAT_SETTINGS_TABLE = 'class_chat_settings'
+export const CHAT_SETTINGS_COLUMNS = 'student_access, student_posting, push_enabled, announcement, revision'
 export const CHAT_PAGE_SIZE = 60
 export const EXPORT_PAGE_SIZE = 250
 
@@ -32,4 +34,30 @@ export function requireChatTeacher(identity) {
 export function requireChatData({ data, error }) {
   if (error) throw createError({ statusCode: 503, statusMessage: 'Class chat storage is unavailable' })
   return data
+}
+
+export async function readChatSettings(db) {
+  return requireChatData(await db.from(CHAT_SETTINGS_TABLE).select(CHAT_SETTINGS_COLUMNS).eq('id', true).single())
+}
+
+export function requireChatOpen(identity, settings) {
+  if (identity.role !== 'teacher' && !settings.student_access) {
+    throw createError({ statusCode: 403, statusMessage: 'Class chat is closed' })
+  }
+}
+
+export function requireChatPosting(identity, settings) {
+  requireChatOpen(identity, settings)
+  if (identity.role !== 'teacher' && !settings.student_posting) {
+    throw createError({ statusCode: 403, statusMessage: 'Student posting is paused' })
+  }
+}
+
+export function validateChatSettings(value) {
+  const flags = ['student_access', 'student_posting', 'push_enabled']
+  if (!value || flags.some(key => typeof value[key] !== 'boolean')
+    || typeof value.announcement !== 'string' || value.announcement.trim().length > 200) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid class chat settings' })
+  }
+  return { ...Object.fromEntries(flags.map(key => [key, value[key]])), announcement: value.announcement.trim() }
 }
