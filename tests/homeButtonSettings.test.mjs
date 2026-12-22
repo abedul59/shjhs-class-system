@@ -32,3 +32,11 @@ test('role switches control the corresponding homepage buttons and global switch
   assert.equal(hidden.showHygiene, false)
   assert.equal(hidden.smallSeatMap, false)
 })
+
+test('class chat visibility can be configured by role and globally', () => {
+  const saved = { student: { classChat: false }, parent: { classChat: true } }
+  assert.equal(effectiveHomeButtonSettings(saved, {}, 'student').classChat, false)
+  assert.equal(effectiveHomeButtonSettings(saved, {}, 'parent').classChat, true)
+  assert.equal(effectiveHomeButtonSettings({}, {}, 'anonymous').classChat, true)
+  assert.equal(effectiveHomeButtonSettings(saved, { classChat: false }, 'parent').classChat, false)
+})

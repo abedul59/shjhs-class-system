@@ -28,6 +28,7 @@
       <NuxtLink v-if="indexButtonSettings.parentBind" to="/parent-bind" class="btn btn-orange">👨‍👩‍👧 綁定</NuxtLink>
       <NuxtLink v-if="indexButtonSettings.parentMsg" to="/parent-message" class="btn btn-green">💬 家長私訊</NuxtLink>
       <NuxtLink v-if="indexButtonSettings.studentMsg" to="/student-message" class="btn btn-blue">💬 學生私訊</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.classChat" to="/class-chat" class="btn btn-green">💬 全班即時聊天室</NuxtLink>
       <button type="button" class="btn btn-settings" @click="openSpecialMessage">設定</button>
       
       <NuxtLink v-if="indexButtonSettings.parentLeave" to="/leave-application" class="btn btn-teal-light">📝 家長代學生請假</NuxtLink>

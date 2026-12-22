@@ -2,6 +2,7 @@ export const homeButtonList = [
   { key: 'parentBind', label: '👨‍👩‍👦 綁定' },
   { key: 'parentMsg', label: '💬 家長私訊' },
   { key: 'studentMsg', label: '💬 學生私訊' },
+  { key: 'classChat', label: '💬 全班即時聊天室' },
   { key: 'parentLeave', label: '📝 家長代學生請假' },
   { key: 'schedule', label: '📅 顯示班級大課表' },
   { key: 'assignments', label: '📚 作業管理' },
@@ -20,15 +21,15 @@ export const homeButtonList = [
   { key: 'contactHistory', label: '📅 查詢近期聯絡簿' }
 ]
 
-const shared = { parentBind: false, parentMsg: false, studentMsg: false, parentLeave: false, schedule: true,
+const shared = { parentBind: false, parentMsg: false, studentMsg: false, classChat: false, parentLeave: false, schedule: true,
   assignments: true, discipline: true, hygiene: true, sports: true, seats: true, manageSchedule: false, broadcast: false,
   exams: false, emergency: true, admin: false, showSeats: false, smallSeatMap: false,
   showHygiene: false, contactHistory: false }
 
 export const defaultRoleButtonSettings = {
-  anonymous: { ...shared, parentBind: true, parentMsg: true, studentMsg: true, parentLeave: true },
-  classroom: { ...shared, showSeats: true, smallSeatMap: true, showHygiene: true, contactHistory: true },
-  student: { ...shared, studentMsg: true, contactHistory: true },
+  anonymous: { ...shared, parentBind: true, parentMsg: true, studentMsg: true, classChat: true, parentLeave: true },
+  classroom: { ...shared, classChat: true, showSeats: true, smallSeatMap: true, showHygiene: true, contactHistory: true },
+  student: { ...shared, studentMsg: true, classChat: true, contactHistory: true },
   parent: { ...shared, parentMsg: true, parentLeave: true, contactHistory: true },
   subject_teacher: { ...shared, showSeats: true, smallSeatMap: true, showHygiene: true, contactHistory: true, broadcast: true },
   teacher: Object.fromEntries(homeButtonList.map(button => [button.key, true]))
