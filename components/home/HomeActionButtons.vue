@@ -39,6 +39,8 @@
       <NuxtLink v-if="indexButtonSettings.discipline" to="/discipline" class="btn btn-dark-blue">⚖️ 秩序管理</NuxtLink>
       <NuxtLink v-if="indexButtonSettings.hygiene" to="/hygiene" class="btn btn-cyan">🧹 衛生管理</NuxtLink>
       <NuxtLink v-if="indexButtonSettings.sports" to="/sports" class="btn btn-green">運動管理</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.serviceManage" to="/service" class="btn btn-green">💚 愛班服務管理</NuxtLink>
+      <button v-if="indexButtonSettings.serviceCounts" type="button" class="btn btn-green" @click="showServiceCounts = true">💚 顯示愛班服務次數</button>
       <NuxtLink v-if="indexButtonSettings.seats" to="/seats" class="btn btn-seat">🪑 座位管理</NuxtLink>
       <NuxtLink v-if="indexButtonSettings.manageSchedule" to="/schedule" class="btn btn-amber">⚙️ 課表管理</NuxtLink>
 
@@ -67,12 +69,14 @@
       <NuxtLink v-if="isHistoryVisibleOnIndex && indexButtonSettings.contactHistory" to="/history" class="btn btn-pink">📅 查詢近期聯絡簿</NuxtLink>
       <button v-if="hasSportsDetails" type="button" class="btn btn-indigo" :aria-expanded="showSportsDetails" @click="showSportsDetails = !showSportsDetails">{{ showSportsDetails ? '隱藏運動會細節' : '顯示運動會細節' }}</button>
     </div>
+    <ServiceCountBoard v-if="showServiceCounts" @close="showServiceCounts = false" />
   </div>
 </template>
 
 <script setup>
 import { clampFontSize } from '../../app/utils/homeDisplaySettings.js'
 import { onMounted, ref } from 'vue'
+import ServiceCountBoard from './ServiceCountBoard.vue'
 import { advanceSpecialMessageGate } from '../../app/utils/specialMessageGate.js'
 import { isSpecialMessageDateEnabled, normalizeSpecialMessageDates } from '../../app/utils/specialMessageSchedule.js'
 
@@ -94,6 +98,7 @@ const openSpecialMessage = async () => {
 }
 onMounted(loadSpecialMessageDates)
 
+const showServiceCounts = ref(false)
 const showSportsDetails = useState('sports-details-open', () => false)
 const props = defineProps({
   hasSportsDetails: Boolean,

@@ -40,3 +40,11 @@ test('class chat visibility can be configured by role and globally', () => {
   assert.equal(effectiveHomeButtonSettings({}, {}, 'anonymous').classChat, true)
   assert.equal(effectiveHomeButtonSettings(saved, { classChat: false }, 'parent').classChat, false)
 })
+
+test('service buttons appear by default for older settings and can be hidden', () => {
+  const old = { student: { classChat: true } }
+  assert.equal(effectiveHomeButtonSettings(old, {}, 'student').serviceCounts, true)
+  assert.equal(effectiveHomeButtonSettings(old, {}, 'teacher').serviceManage, true)
+  assert.equal(effectiveHomeButtonSettings({ student: { serviceManage: false } }, {}, 'student').serviceManage, false)
+  assert.equal(effectiveHomeButtonSettings(old, { serviceCounts: false }, 'teacher').serviceCounts, false)
+})
