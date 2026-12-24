@@ -436,7 +436,7 @@ const delayHomeSchedule = async (kind, password) => {
   const { data, error } = await supabase.from('system_settings').select('setting_key, setting_value').in('setting_key', ['admin_password', settingKey])
   if (error) { alert('❌ 無法讀取排程設定。'); return false }
   const passwordConfig = data?.find(item => item.setting_key === 'admin_password')?.setting_value
-  if (!matchesTeacherVideoPassword(password, passwordConfig)) { alert('❌ 導師動態密碼錯誤。'); return false }
+  if (!matchesTeacherVideoPassword(password, passwordConfig)) { alert('❌ 密碼錯誤。'); return false }
   const raw = data?.find(item => item.setting_key === settingKey)?.setting_value || {}
   const options = { nestedLegacy: kind === 'video' && Boolean(raw.videos) }
   const before = normalizeMediaSchedule(raw, options)

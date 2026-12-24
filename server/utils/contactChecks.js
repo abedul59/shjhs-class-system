@@ -7,6 +7,7 @@ const TABLE = 'contact_book_checks'
 const PAGE = 1000
 
 function data({ data: value, error }) {
+  if (error) console.error('Contact book checks database error:', error.code, error.message)
   if (error) throw createError({ statusCode: 503, statusMessage: 'Contact book checks are unavailable' })
   return value
 }

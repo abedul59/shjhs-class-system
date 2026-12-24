@@ -9,7 +9,7 @@
     </header>
 
     <form v-if="!ready" class="login" novalidate @submit.prevent="login">
-      <input v-model="password" type="password" aria-label="導師登入" autocomplete="off" :disabled="busy" />
+      <input v-model="password" type="password" placeholder="請輸入密碼" aria-label="密碼" autocomplete="off" :disabled="busy" />
       <button type="submit" class="primary" :disabled="busy">進入</button>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </form>

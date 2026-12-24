@@ -4,6 +4,7 @@ const HISTORY_LIMIT = 200
 const RECORD_COLUMNS = 'id, created_at, delta, set_to'
 
 export function serviceData({ data, error }) {
+  if (error) console.error('Service records database error:', error.code, error.message)
   if (error) throw createError({ statusCode: 503, statusMessage: 'Service records are unavailable' })
   return data
 }

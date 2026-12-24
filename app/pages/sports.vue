@@ -5,7 +5,7 @@
     <form v-if="!unlocked" @submit.prevent="unlock">
       <h1>班級運動管理系統</h1>
       <p class="login-note">此區域僅限導師進入</p>
-      <label>請輸入導師動態密碼 <input v-model="password" type="password" inputmode="numeric" autocomplete="off" required /></label>
+      <label>請輸入密碼 <input v-model="password" type="password" autocomplete="off" required /></label>
       <button :disabled="busy">解鎖進入</button>
       <NuxtLink to="/">← 返回首頁</NuxtLink>
       <p v-if="message" role="alert">{{ message }}</p>
@@ -173,7 +173,7 @@ async function save() {
     message.value = '名單已儲存至資料庫。'
   } catch (error) {
     if (error.statusCode === 401) {
-      const renewed = window.prompt('日期已變更，請輸入今日導師動態密碼，再按儲存。')
+      const renewed = window.prompt('日期已變更，請重新輸入密碼，再按儲存。')
       if (renewed) teacherPassword = renewed
     }
     message.value = error.data?.statusMessage === 'Sports database configuration required' ? '儲存失敗：伺服器缺少可寫入本班資料庫的金鑰。' : (error.data?.statusMessage === 'Invalid seat or map labels' ? '座位或地圖文字格式有誤，請確認字數。' : '資料庫未確認儲存。請保留此頁並重試。')
