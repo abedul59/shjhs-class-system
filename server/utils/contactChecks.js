@@ -1,8 +1,8 @@
 import { createError } from 'h3'
 import { taiwanDateISO } from '../../app/utils/examSchedule.js'
+import { CHECK_FIELDS, applyCheck, canSetCheck } from '../../app/utils/contactCheckRules.js'
 import { verifyMediaIdentity } from './privateMediaAuth.js'
 
-export const CHECK_FIELDS = ['submitted', 'not_written', 'too_short', 'unsigned']
 const TABLE = 'contact_book_checks'
 const PAGE = 1000
 
@@ -25,17 +25,6 @@ export function validateCheckDate(value, now = Date.now()) {
     && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
   if (!valid || value > taiwanDateISO(now)) throw createError({ statusCode: 400, statusMessage: 'Invalid date' })
   return value
-}
-
-// 標記問題代表聯絡簿已交來檢查，因此一併視為繳交；「沒有書寫」與「未滿字數」只能擇一
-export function applyCheck(current, field, value) {
-  const next = Object.fromEntries(CHECK_FIELDS.map(key => [key, Boolean(current?.[key])]))
-  next[field] = value
-  if (field === 'submitted' && !value) return { submitted: false, not_written: false, too_short: false, unsigned: false }
-  if (value) next.submitted = true
-  if (value && field === 'not_written') next.too_short = false
-  if (value && field === 'too_short') next.not_written = false
-  return next
 }
 
 export function periodRange(period, date) {
@@ -84,6 +73,7 @@ export async function setCheck(db, { studentId, date, field, value }, role) {
     throw createError({ statusCode: 404, statusMessage: 'Student not found' })
   }
   const current = data(await db.from(TABLE).select(CHECK_FIELDS.join(', ')).eq('student_id', studentId).eq('book_date', date).maybeSingle())
+  if (!canSetCheck(current, field, value)) throw createError({ statusCode: 409, statusMessage: 'Submit first' })
   const next = applyCheck(current, field, value)
   data(await db.from(TABLE).upsert({
     student_id: studentId, book_date: date, ...next, updated_at: new Date().toISOString(), updated_by: role
