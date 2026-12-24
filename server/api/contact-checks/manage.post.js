@@ -4,7 +4,7 @@ import { mediaClient } from '../../utils/privateMessageMedia.js'
 import { createLoginLimiter } from '../../utils/loginAttempts.js'
 import { createStaffSession } from '../../utils/staffSession.js'
 import {
-  periodRange, readChecks, readCheckStudents, setCheck, summarizeChecks, validateCheckDate, verifyContactStaff
+  periodRange, readBoardVisible, readChecks, readCheckStudents, setBoardVisible, setCheck, summarizeChecks, validateCheckDate, verifyContactStaff
 } from '../../utils/contactChecks.js'
 
 const attempts = createLoginLimiter()
@@ -34,6 +34,13 @@ export default defineEventHandler(async event => {
   }
 
   const role = session.require(event, config)
+  if (action === 'visibility') {
+    // 是否公開給首頁由導師決定
+    if (role !== 'teacher') throw createError({ statusCode: 403, statusMessage: 'Teacher access required' })
+    if (typeof body.visible !== 'boolean') throw createError({ statusCode: 400, statusMessage: 'Invalid visibility' })
+    return { visible: await setBoardVisible(db, body.visible) }
+  }
+  if (action === 'settings') return { visible: await readBoardVisible(db), canPublish: role === 'teacher' }
   const date = validateCheckDate(body?.date ?? taiwanDateISO())
   if (action === 'day') {
     const [students, checks] = await Promise.all([readCheckStudents(db), readChecks(db, date, date)])

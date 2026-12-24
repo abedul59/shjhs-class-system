@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyCheck, canSetCheck } from '../app/utils/contactCheckRules.js'
-import { periodRange, summarizeChecks, validateCheckDate, verifyContactStaff } from '../server/utils/contactChecks.js'
+import { periodRange, readBoardVisible, summarizeChecks, validateCheckDate, verifyContactStaff } from '../server/utils/contactChecks.js'
 
 const none = { submitted: false, not_written: false, too_short: false, unsigned: false }
 
@@ -54,4 +54,13 @@ test('teacher and counseling passwords both open the page, but blank ones never 
   assert.equal(await verifyContactStaff(db, 'other', now), null)
   settings.board_officer_passwords.counseling = ''
   for (const value of ['', ' ', undefined]) assert.equal(await verifyContactStaff(db, value, now), null)
+})
+
+test('the homepage board stays hidden unless explicitly enabled', async () => {
+  const db = value => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: value }) }) }) }) })
+  for (const value of [null, { setting_value: null }, { setting_value: { visible: 'true' } }, { setting_value: { visible: false } }]) {
+    assert.equal(await readBoardVisible(db(value)), false)
+  }
+  assert.equal(await readBoardVisible(db({ setting_value: { visible: true } })), true)
+  assert.deepEqual(periodRange('day', '2026-12-24'), { from: '2026-12-24', to: '2026-12-24' })
 })

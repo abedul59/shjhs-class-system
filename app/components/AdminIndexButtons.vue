@@ -39,6 +39,9 @@
       <label class="toggle-item" :class="{ 'is-disabled': !settings.contactManage }">
         <input type="checkbox" v-model="settings.contactManage"> 📒 聯絡簿管理
       </label>
+      <label class="toggle-item" :class="{ 'is-disabled': !settings.contactStats }">
+        <input type="checkbox" v-model="settings.contactStats"> 📊 顯示聯絡簿統計細節
+      </label>
       <label class="toggle-item" :class="{ 'is-disabled': !settings.seats }">
         <input type="checkbox" v-model="settings.seats"> 🪑 座位管理
       </label>
@@ -77,7 +80,7 @@ const supabase = useSupabaseClient()
 const isSaving = ref(false)
 const settings = ref({
   parentBind: true, parentMsg: true, studentMsg: true, classChat: true, assignments: true,
-  discipline: true, hygiene: true, sports: true, serviceManage: true, serviceCounts: true, contactManage: true, seats: true, smallSeatMap: true, schedule: true, exams: true, emergency: true, admin: true
+  discipline: true, hygiene: true, sports: true, serviceManage: true, serviceCounts: true, contactManage: true, contactStats: true, seats: true, smallSeatMap: true, schedule: true, exams: true, emergency: true, admin: true
 })
 
 onMounted(async () => {

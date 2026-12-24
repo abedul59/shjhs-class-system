@@ -12,6 +12,7 @@ export const homeButtonList = [
   { key: 'serviceManage', label: '💚 愛班服務管理' },
   { key: 'serviceCounts', label: '💚 顯示愛班服務次數' },
   { key: 'contactManage', label: '📒 聯絡簿管理' },
+  { key: 'contactStats', label: '📊 顯示聯絡簿統計細節' },
   { key: 'seats', label: '🪑 座位管理' },
   { key: 'manageSchedule', label: '⚙️ 課表管理' },
   { key: 'broadcast', label: '📢 教師廣播站' },
@@ -25,7 +26,7 @@ export const homeButtonList = [
 ]
 
 const shared = { parentBind: false, parentMsg: false, studentMsg: false, classChat: false, parentLeave: false, schedule: true,
-  assignments: true, discipline: true, hygiene: true, sports: true, serviceManage: true, serviceCounts: true, contactManage: true, seats: true, manageSchedule: false, broadcast: false,
+  assignments: true, discipline: true, hygiene: true, sports: true, serviceManage: true, serviceCounts: true, contactManage: true, contactStats: true, seats: true, manageSchedule: false, broadcast: false,
   exams: false, emergency: true, admin: false, showSeats: false, smallSeatMap: false,
   showHygiene: false, contactHistory: false }
 

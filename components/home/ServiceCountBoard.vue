@@ -17,14 +17,13 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
+import { useFullscreenBoard } from '../../app/composables/useFullscreenBoard.js'
 
 const emit = defineEmits(['close'])
 const board = ref(null)
 const students = ref([])
 const message = ref('載入中…')
-let timer
-let wasFullscreen = false
 
 async function load() {
   try {
@@ -34,24 +33,7 @@ async function load() {
     if (!students.value.length) message.value = '目前無法載入，請稍後再試。'
   }
 }
-function onFullscreenChange() {
-  if (document.fullscreenElement === board.value) wasFullscreen = true
-  else if (wasFullscreen) emit('close') // 按 Esc 離開全螢幕時一併關閉
-}
-
-onMounted(() => {
-  board.value.focus()
-  document.addEventListener('fullscreenchange', onFullscreenChange)
-  // iPhone 不支援全螢幕 API，仍會以滿版畫面顯示
-  board.value.requestFullscreen?.().catch(() => {})
-  load()
-  timer = setInterval(load, 15000)
-})
-onBeforeUnmount(() => {
-  clearInterval(timer)
-  document.removeEventListener('fullscreenchange', onFullscreenChange)
-  if (document.fullscreenElement === board.value) document.exitFullscreen().catch(() => {})
-})
+useFullscreenBoard(board, load, () => emit('close'))
 </script>
 
 <style scoped>

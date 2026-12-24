@@ -28,6 +28,7 @@ export function validateCheckDate(value, now = Date.now()) {
 }
 
 export function periodRange(period, date) {
+  if (period === 'day') return { from: date, to: date }
   const day = new Date(date)
   if (period === 'week') {
     day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7)
@@ -50,9 +51,20 @@ export function summarizeChecks(students, checks) {
   return { days, rows }
 }
 
-export async function readCheckStudents(db) {
-  const rows = data(await db.from('students').select('id, seat_number, real_name, hide_attendance').order('seat_number'))
-  return rows.filter(row => !row.hide_attendance).map(row => ({ id: String(row.id), seat: row.seat_number, name: row.real_name || '' }))
+export async function readCheckStudents(db, nameColumn = 'real_name') {
+  const rows = data(await db.from('students').select(`id, seat_number, hide_attendance, ${nameColumn}`).order('seat_number'))
+  return rows.filter(row => !row.hide_attendance).map(row => ({ id: String(row.id), seat: row.seat_number, name: row[nameColumn] || '' }))
+}
+
+const BOARD_KEY = 'contact_stats_visible'
+
+export async function readBoardVisible(db) {
+  return data(await db.from('system_settings').select('setting_value').eq('setting_key', BOARD_KEY).maybeSingle())?.setting_value?.visible === true
+}
+
+export async function setBoardVisible(db, visible) {
+  data(await db.from('system_settings').upsert({ setting_key: BOARD_KEY, setting_value: { visible } }, { onConflict: 'setting_key' }))
+  return visible
 }
 
 export async function readChecks(db, from, to) {
