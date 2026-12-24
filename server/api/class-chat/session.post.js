@@ -1,19 +1,10 @@
 import { checkMediaRequest, privateResponse, verifyMediaIdentity } from '../../utils/privateMediaAuth.js'
 import { mediaClient } from '../../utils/privateMessageMedia.js'
 import { clearClassChatSession, writeClassChatSession } from '../../utils/classChatAuth.js'
+import { createLoginLimiter } from '../../utils/loginAttempts.js'
 import { CLASS_CHAT_TABLE, requireChatData } from '../../utils/classChat.js'
 
-const attempts = new Map()
-
-function limitLoginAttempts(key, now) {
-  for (const [id, entry] of attempts) if (entry.until <= now) attempts.delete(id)
-  const entry = attempts.get(key) || { count: 0, until: now + 15 * 60 * 1000 }
-  if (entry.count >= 10 || (attempts.size >= 5000 && !attempts.has(key))) {
-    throw createError({ statusCode: 429, statusMessage: 'Try again later' })
-  }
-  entry.count++
-  attempts.set(key, entry)
-}
+const attempts = createLoginLimiter()
 
 export default defineEventHandler(async event => {
   privateResponse(event)
@@ -36,7 +27,7 @@ export default defineEventHandler(async event => {
   const now = Date.now()
   const ip = getRequestIP(event, { xForwardedFor: true }) || 'unknown'
   const key = JSON.stringify([ip, body.role, body.role === 'student' ? body.studentId : null])
-  limitLoginAttempts(key, now)
+  attempts.check(key, now)
   const db = mediaClient(config)
   // 導師與後台共用同一組密碼設定，日期一律以台灣時間計算
   const identity = await verifyMediaIdentity(db, body.role === 'teacher'
@@ -44,7 +35,7 @@ export default defineEventHandler(async event => {
     : { role: 'student', studentId: body.studentId, birthday: body.birthday, idLast5: body.idLast5 }, now)
   if (!identity) throw createError({ statusCode: 401, statusMessage: 'Identity verification failed' })
   requireChatData(await db.from(CLASS_CHAT_TABLE).select('id').limit(1))
-  attempts.delete(key)
+  attempts.clear(key)
   writeClassChatSession(event, identity, config, now)
   return { authenticated: true, role: identity.role }
 })
