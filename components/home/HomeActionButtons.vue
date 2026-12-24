@@ -41,6 +41,7 @@
       <NuxtLink v-if="indexButtonSettings.sports" to="/sports" class="btn btn-green">運動管理</NuxtLink>
       <NuxtLink v-if="indexButtonSettings.serviceManage" to="/service" class="btn btn-green">💚 愛班服務管理</NuxtLink>
       <button v-if="indexButtonSettings.serviceCounts" type="button" class="btn btn-green" @click="showServiceCounts = true">💚 顯示愛班服務次數</button>
+      <NuxtLink v-if="indexButtonSettings.contactManage" to="/contact-check" class="btn btn-pink">📒 聯絡簿管理</NuxtLink>
       <NuxtLink v-if="indexButtonSettings.seats" to="/seats" class="btn btn-seat">🪑 座位管理</NuxtLink>
       <NuxtLink v-if="indexButtonSettings.manageSchedule" to="/schedule" class="btn btn-amber">⚙️ 課表管理</NuxtLink>
 
