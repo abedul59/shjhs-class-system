@@ -25,50 +25,50 @@
     <!-- 🎯 所有功能按鈕 -->
     <div class="button-group">
 
-      <NuxtLink v-if="indexButtonSettings.parentBind" to="/parent-bind" class="btn btn-orange">👨‍👩‍👧 綁定</NuxtLink>
-      <NuxtLink v-if="indexButtonSettings.parentMsg" to="/parent-message" class="btn btn-green">💬 家長私訊</NuxtLink>
-      <NuxtLink v-if="indexButtonSettings.studentMsg" to="/student-message" class="btn btn-blue">💬 學生私訊</NuxtLink>
-      <NuxtLink v-if="indexButtonSettings.classChat" to="/class-chat" class="btn btn-green">💬 全班即時聊天室</NuxtLink>
-      <button type="button" class="btn btn-settings" @click="openSpecialMessage">設定</button>
+      <NuxtLink v-if="indexButtonSettings.parentBind" to="/parent-bind" class="btn topic-family">👨‍👩‍👧 綁定</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.parentMsg" to="/parent-message" class="btn topic-talk">💬 家長私訊</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.studentMsg" to="/student-message" class="btn topic-talk">💬 學生私訊</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.classChat" to="/class-chat" class="btn topic-talk">💬 全班即時聊天室</NuxtLink>
+      <button type="button" class="btn topic-system" @click="openSpecialMessage">設定</button>
       
-      <NuxtLink v-if="indexButtonSettings.parentLeave" to="/leave-application" class="btn btn-teal-light">📝 家長代學生請假</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.parentLeave" to="/leave-application" class="btn topic-family">📝 家長代學生請假</NuxtLink>
       
-      <button v-if="isScheduleButtonVisible && indexButtonSettings.schedule" @click="$emit('openLargeSchedule')" class="btn btn-lime">🗓️ 顯示班級大課表</button>
+      <button v-if="isScheduleButtonVisible && indexButtonSettings.schedule" @click="$emit('openLargeSchedule')" class="btn btn-view topic-schedule">🗓️ 顯示班級大課表</button>
 
-      <NuxtLink v-if="indexButtonSettings.assignments" to="/assignments" class="btn btn-purple">📚 作業管理</NuxtLink>
-      <NuxtLink v-if="indexButtonSettings.discipline" to="/discipline" class="btn btn-dark-blue">⚖️ 秩序管理</NuxtLink>
-      <NuxtLink v-if="indexButtonSettings.hygiene" to="/hygiene" class="btn btn-cyan">🧹 衛生管理</NuxtLink>
-      <NuxtLink v-if="indexButtonSettings.sports" to="/sports" class="btn btn-green">運動管理</NuxtLink>
-      <NuxtLink v-if="indexButtonSettings.serviceManage" to="/service" class="btn btn-green">💚 愛班服務管理</NuxtLink>
-      <button v-if="indexButtonSettings.serviceCounts" type="button" class="btn btn-green" @click="showServiceCounts = true">💚 顯示愛班服務次數</button>
-      <NuxtLink v-if="indexButtonSettings.contactManage" to="/contact-check" class="btn btn-pink">📒 聯絡簿管理</NuxtLink>
-      <NuxtLink v-if="indexButtonSettings.seats" to="/seats" class="btn btn-seat">🪑 座位管理</NuxtLink>
-      <NuxtLink v-if="indexButtonSettings.manageSchedule" to="/schedule" class="btn btn-amber">⚙️ 課表管理</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.assignments" to="/assignments" class="btn topic-study">📚 作業管理</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.discipline" to="/discipline" class="btn topic-discipline">⚖️ 秩序管理</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.hygiene" to="/hygiene" class="btn topic-hygiene">🧹 衛生管理</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.sports" to="/sports" class="btn topic-sports">🏃 運動管理</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.serviceManage" to="/service" class="btn topic-service">💚 愛班服務管理</NuxtLink>
+      <button v-if="indexButtonSettings.serviceCounts" type="button" class="btn btn-view topic-service" @click="showServiceCounts = true">💚 顯示愛班服務次數</button>
+      <NuxtLink v-if="indexButtonSettings.contactManage" to="/contact-check" class="btn topic-contact">📒 聯絡簿管理</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.seats" to="/seats" class="btn topic-seat">🪑 座位管理</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.manageSchedule" to="/schedule" class="btn topic-schedule">⚙️ 課表管理</NuxtLink>
 
       <!-- 💡 修正：直接使用 NuxtLink 導向 pages/teacher-broadcast.vue -->
-      <NuxtLink v-if="indexButtonSettings.broadcast" to="/teacher-broadcast" class="btn btn-violet">📢 教師廣播站</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.broadcast" to="/teacher-broadcast" class="btn topic-broadcast">📢 教師廣播站</NuxtLink>
 
-      <NuxtLink v-if="indexButtonSettings.exams" to="/exams" class="btn btn-rose">📝 大考管理</NuxtLink>
-      <button v-if="indexButtonSettings.emergency" @click="$emit('openPwd', 'emergency')" class="btn btn-red">🚨 緊急通知</button>
-      <NuxtLink v-if="indexButtonSettings.admin" to="/admin" class="btn btn-dark">⚙️ 後台</NuxtLink>
+      <NuxtLink v-if="indexButtonSettings.exams" to="/exams" class="btn topic-study">📝 大考管理</NuxtLink>
+      <button v-if="indexButtonSettings.emergency" @click="$emit('openPwd', 'emergency')" class="btn topic-emergency">🚨 緊急通知</button>
+      <NuxtLink v-if="indexButtonSettings.admin" to="/admin" class="btn topic-system">⚙️ 後台</NuxtLink>
       
       <button v-if="isIpBrownlisted && seatingChart.isVisible && indexButtonSettings.showSeats"
-              @click="$emit('update:showSeatingChartLocal', !showSeatingChartLocal)" class="btn btn-indigo">
+              @click="$emit('update:showSeatingChartLocal', !showSeatingChartLocal)" class="btn btn-view topic-seat">
         {{ showSeatingChartLocal ? '🙈 隱藏教室座位表' : '👀 顯示教室座位表' }}
       </button>
       <button v-if="isIpBrownlisted && indexButtonSettings.smallSeatMap && attendanceLayoutMode !== 'seating'"
-              @click="$emit('update:showSmallSeatMap', !showSmallSeatMap)" class="btn btn-indigo"
+              @click="$emit('update:showSmallSeatMap', !showSmallSeatMap)" class="btn btn-view topic-seat"
               :aria-expanded="showSmallSeatMap" aria-controls="homepage-small-seat-map">
         {{ showSmallSeatMap ? '🙈 隱藏小座位表' : '👀 顯示小座位表' }}
       </button>
       
       <button v-if="isIpBrownlisted && hygieneData.isVisibleOnIndex && indexButtonSettings.showHygiene"
-              @click="$emit('update:showHygieneLocal', !showHygieneLocal)" class="btn btn-sky">
+              @click="$emit('update:showHygieneLocal', !showHygieneLocal)" class="btn btn-view topic-hygiene">
         {{ showHygieneLocal ? '🙈 隱藏衛生工作' : '🧹 顯示衛生工作' }}
       </button>
       
-      <NuxtLink v-if="isHistoryVisibleOnIndex && indexButtonSettings.contactHistory" to="/history" class="btn btn-pink">📅 查詢近期聯絡簿</NuxtLink>
-      <button v-if="hasSportsDetails" type="button" class="btn btn-indigo" :aria-expanded="showSportsDetails" @click="showSportsDetails = !showSportsDetails">{{ showSportsDetails ? '隱藏運動會細節' : '顯示運動會細節' }}</button>
+      <NuxtLink v-if="isHistoryVisibleOnIndex && indexButtonSettings.contactHistory" to="/history" class="btn btn-view topic-contact">📅 查詢近期聯絡簿</NuxtLink>
+      <button v-if="hasSportsDetails" type="button" class="btn btn-view topic-sports" :aria-expanded="showSportsDetails" @click="showSportsDetails = !showSportsDetails">{{ showSportsDetails ? '隱藏運動會細節' : '顯示運動會細節' }}</button>
     </div>
     <ServiceCountBoard v-if="showServiceCounts" @close="showServiceCounts = false" />
   </div>
@@ -131,27 +131,24 @@ defineEmits(['enterExam', 'openLargeSchedule', 'openPwd', 'update:showSeatingCha
 @keyframes pulse { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(59, 130, 246, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); } }
 
 .button-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.btn { padding: 8px 12px; border-radius: 6px; font-size: 0.95rem; font-weight: bold; color: white !important; border: none; cursor: pointer; display: inline-block; text-decoration: none !important; transition: filter 0.2s;}
+/* 同一主題同一顏色：實心為管理或操作，淺底為顯示或查詢 */
+.btn { padding: 8px 12px; border-radius: 6px; font-size: 0.95rem; font-weight: bold; color: white !important; background: var(--topic); border: 2px solid var(--topic); cursor: pointer; display: inline-block; text-decoration: none !important; transition: filter 0.2s;}
 .btn:hover { filter: brightness(0.9); }
+.btn-view { color: var(--topic) !important; background: var(--tint); }
 
-.btn-orange { background: #f59e0b; }
-.btn-green { background: #10b981; }
-.btn-blue { background: #3b82f6; }
-.btn-settings { background: #94a3b8; }
-.btn-teal-light { background: #14b8a6; }
-.btn-lime { background: #84cc16; color: #14532d; border: 1px solid #65a30d;}
-.btn-dark { background: #64748b; }
-.btn-purple { background: #8b5cf6; }
-.btn-violet { background: #8b5cf6; } 
-.btn-red { background: #ef4444; }
-.btn-dark-blue { background: #1e3a8a; } 
-.btn-seat { background: #0f766e; } 
-.btn-cyan { background: #06b6d4; }
-.btn-indigo { background: #6366f1; } 
-.btn-sky { background: #0ea5e9; }
-.btn-pink { background: #ec4899; } 
-.btn-amber { background: #d97706; }
-.btn-rose { background: #be123c; }
+.topic-family { --topic: #a8480b; --tint: #fff3e8; }      /* 家庭：暖橘 */
+.topic-talk { --topic: #1d63c4; --tint: #eaf2ff; }        /* 對話：藍 */
+.topic-schedule { --topic: #4a45c9; --tint: #eeeeff; }    /* 課表：靛 */
+.topic-study { --topic: #7a35bd; --tint: #f5ecff; }       /* 作業與考試：紫 */
+.topic-contact { --topic: #b01e62; --tint: #ffecf4; }     /* 聯絡簿：桃紅 */
+.topic-discipline { --topic: #1f2f5c; --tint: #eaeefa; }  /* 秩序：深藍 */
+.topic-hygiene { --topic: #0b7285; --tint: #e5f8fb; }     /* 衛生：水藍 */
+.topic-sports { --topic: #c03d0c; --tint: #fff0ea; }      /* 運動：活力橘紅 */
+.topic-service { --topic: #14753f; --tint: #e9f9ef; }     /* 愛班服務：綠 */
+.topic-seat { --topic: #77512f; --tint: #f8f0e7; }        /* 座位：木質棕 */
+.topic-broadcast { --topic: #8a6100; --tint: #fff7dc; }   /* 廣播：琥珀 */
+.topic-emergency { --topic: #c81e1e; --tint: #ffeaea; }   /* 緊急：紅 */
+.topic-system { --topic: #56637a; --tint: #eff2f6; }      /* 系統：灰 */
 
 .btn-enter-exam { width: 100%; padding: 12px; background: #991b1b; color: white; border: none; border-radius: 6px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(153, 27, 27, 0.3); animation: subtle-pulse 2s infinite;}
 

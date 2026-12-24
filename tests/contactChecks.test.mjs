@@ -1,16 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyCheck, periodRange, summarizeChecks, validateCheckDate, verifyContactStaff } from '../server/utils/contactChecks.js'
+import { applyCheck, canSetCheck } from '../app/utils/contactCheckRules.js'
+import { periodRange, summarizeChecks, validateCheckDate, verifyContactStaff } from '../server/utils/contactChecks.js'
 
 const none = { submitted: false, not_written: false, too_short: false, unsigned: false }
 
-test('one press submits, flags imply submission, and withdrawing clears flags', () => {
-  assert.deepEqual(applyCheck(null, 'submitted', true), { ...none, submitted: true })
-  const short = applyCheck(null, 'too_short', true)
-  assert.deepEqual(short, { ...none, submitted: true, too_short: true })
+test('flags need submission first, and withdrawing clears them', () => {
+  const submitted = applyCheck(null, 'submitted', true)
+  assert.deepEqual(submitted, { ...none, submitted: true })
+  for (const field of ['not_written', 'too_short', 'unsigned']) {
+    assert.equal(canSetCheck(null, field, true), false)
+    assert.equal(canSetCheck(submitted, field, true), true)
+  }
+  const short = applyCheck(submitted, 'too_short', true)
   assert.deepEqual(applyCheck(short, 'unsigned', true), { ...short, unsigned: true })
   assert.deepEqual(applyCheck(short, 'not_written', true), { ...none, submitted: true, not_written: true })
-  assert.deepEqual(applyCheck(short, 'too_short', false), { ...none, submitted: true })
+  assert.deepEqual(applyCheck(short, 'too_short', false), submitted)
   assert.deepEqual(applyCheck(short, 'submitted', false), none)
 })
 
