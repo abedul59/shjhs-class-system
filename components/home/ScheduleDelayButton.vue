@@ -2,8 +2,8 @@
   <div class="delay-control">
     <button type="button" class="delay-fab" @click="toggle">⏭ 延後到隔天</button>
     <form v-if="open" class="password-popover" @submit.prevent="submit">
-      <label>導師動態密碼</label>
-      <input ref="inputEl" v-model="password" type="password" inputmode="numeric" autocomplete="off" />
+      <label>請輸入密碼</label>
+      <input ref="inputEl" v-model="password" type="password" autocomplete="off" />
       <div><button type="button" @click="close">取消</button><button type="submit" :disabled="busy">{{ busy ? '處理中…' : '確認延後' }}</button></div>
     </form>
   </div>

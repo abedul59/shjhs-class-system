@@ -6,11 +6,11 @@
         <h2>🗓️ 班級課表管理</h2>
         <p class="subtitle">此區域僅限導師進入</p>
         <div class="form-group">
-          <label>請輸入導師後台密碼：</label>
+          <label>請輸入密碼：</label>
           <input 
             v-model="passwordInput" 
             type="password" 
-            placeholder="支援動態密碼..." 
+            placeholder="請輸入密碼" 
             class="form-control" 
             @keyup.enter="handleLogin"
           />
