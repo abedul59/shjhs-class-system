@@ -42,6 +42,7 @@
       <NuxtLink v-if="indexButtonSettings.serviceManage" to="/service" class="btn topic-service">💚 愛班服務管理</NuxtLink>
       <button v-if="indexButtonSettings.serviceCounts" type="button" class="btn btn-view topic-service" @click="showServiceCounts = true">💚 顯示愛班服務次數</button>
       <NuxtLink v-if="indexButtonSettings.contactManage" to="/contact-check" class="btn topic-contact">📒 聯絡簿管理</NuxtLink>
+      <button v-if="contactStatsVisible && indexButtonSettings.contactStats" type="button" class="btn btn-view topic-contact" @click="showContactStats = true">📊 顯示聯絡簿統計細節</button>
       <NuxtLink v-if="indexButtonSettings.seats" to="/seats" class="btn topic-seat">🪑 座位管理</NuxtLink>
       <NuxtLink v-if="indexButtonSettings.manageSchedule" to="/schedule" class="btn topic-schedule">⚙️ 課表管理</NuxtLink>
 
@@ -70,6 +71,7 @@
       <NuxtLink v-if="isHistoryVisibleOnIndex && indexButtonSettings.contactHistory" to="/history" class="btn btn-view topic-contact">📅 查詢近期聯絡簿</NuxtLink>
       <button v-if="hasSportsDetails" type="button" class="btn btn-view topic-sports" :aria-expanded="showSportsDetails" @click="showSportsDetails = !showSportsDetails">{{ showSportsDetails ? '隱藏運動會細節' : '顯示運動會細節' }}</button>
     </div>
+    <ContactStatsBoard v-if="showContactStats" @close="showContactStats = false" />
     <ServiceCountBoard v-if="showServiceCounts" @close="showServiceCounts = false" />
   </div>
 </template>
@@ -77,6 +79,7 @@
 <script setup>
 import { clampFontSize } from '../../app/utils/homeDisplaySettings.js'
 import { onMounted, ref } from 'vue'
+import ContactStatsBoard from './ContactStatsBoard.vue'
 import ServiceCountBoard from './ServiceCountBoard.vue'
 import { advanceSpecialMessageGate } from '../../app/utils/specialMessageGate.js'
 import { isSpecialMessageDateEnabled, normalizeSpecialMessageDates } from '../../app/utils/specialMessageSchedule.js'
@@ -99,6 +102,12 @@ const openSpecialMessage = async () => {
 }
 onMounted(loadSpecialMessageDates)
 
+const contactStatsVisible = ref(false)
+const showContactStats = ref(false)
+onMounted(async () => {
+  const { data } = await supabase.from('system_settings').select('setting_value').eq('setting_key', 'contact_stats_visible').maybeSingle()
+  contactStatsVisible.value = data?.setting_value?.visible === true
+})
 const showServiceCounts = ref(false)
 const showSportsDetails = useState('sports-details-open', () => false)
 const props = defineProps({

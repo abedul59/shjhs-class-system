@@ -1,20 +1,14 @@
 <template>
-  <main class="service">
+  <StaffLogin v-if="!ready" title="💚 愛班服務管理系統" note="此區域僅限導師進入" color="#14753f" :error="error" :busy="busy" @submit="login" />
+  <main v-else class="service">
     <header>
       <div>
         <NuxtLink to="/" class="home-link">← 首頁</NuxtLink>
         <h1>愛班服務管理</h1>
       </div>
-      <button v-if="ready" type="button" @click="logout">登出</button>
+      <button type="button" @click="logout">登出</button>
     </header>
 
-    <form v-if="!ready" class="login" novalidate @submit.prevent="login">
-      <input v-model="password" type="password" placeholder="請輸入密碼" aria-label="密碼" autocomplete="off" :disabled="busy" />
-      <button type="submit" class="primary" :disabled="busy">進入</button>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-    </form>
-
-    <template v-else>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-if="!students.length">目前沒有學生資料。</p>
       <ul class="students">
@@ -45,7 +39,6 @@
           </ol>
         </li>
       </ul>
-    </template>
   </main>
 </template>
 
@@ -55,7 +48,6 @@ import { onMounted, reactive, ref } from 'vue'
 useHead({ title: '愛班服務管理', bodyAttrs: { class: 'service-page' } })
 const ready = ref(false)
 const busy = ref(true)
-const password = ref('')
 const error = ref('')
 const students = ref([])
 const pending = reactive({})
@@ -85,13 +77,12 @@ function fail(err, text) {
   } else error.value = text
 }
 
-async function login() {
+async function login(password) {
   if (busy.value) return
   busy.value = true
   error.value = ''
   try {
-    await manage({ action: 'login', password: password.value })
-    password.value = ''
+    await manage({ action: 'login', password })
     await load()
   } catch (err) {
     error.value = status(err) === 429 ? '嘗試次數過多，請稍後再試。'
@@ -168,8 +159,6 @@ h1 { margin: 4px 0 0; font-size: 1.5rem; }
 button { min-height: 44px; padding: 6px 14px; border: 1px solid #a9ccb9; border-radius: 8px; background: white; color: #17352a; font: inherit; cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 .primary { background: #08734a; border-color: #08734a; color: white; font-weight: 700; }
-.login { display: grid; gap: 10px; max-width: 360px; margin: 40px auto; }
-.login input { min-height: 48px; box-sizing: border-box; width: 100%; padding: 8px 12px; border: 1px solid #8fb8a2; border-radius: 8px; font: inherit; font-size: 16px; }
 .error { margin: 0 0 10px; color: #a22826; }
 .students { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); align-items: start; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .students > li { padding: 10px 12px; border: 1px solid #c2dfcf; border-radius: 12px; background: white; }
