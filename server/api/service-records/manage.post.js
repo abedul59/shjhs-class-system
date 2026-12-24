@@ -1,11 +1,11 @@
 import { checkMediaRequest, privateResponse, verifyMediaIdentity } from '../../utils/privateMediaAuth.js'
 import { mediaClient } from '../../utils/privateMessageMedia.js'
 import { createLoginLimiter } from '../../utils/loginAttempts.js'
-import {
-  addServiceRecord, clearServiceSession, readServiceHistory, readServiceTotals, requireServiceSession, writeServiceSession
-} from '../../utils/serviceRecords.js'
+import { createStaffSession } from '../../utils/staffSession.js'
+import { addServiceRecord, readServiceHistory, readServiceTotals } from '../../utils/serviceRecords.js'
 
 const attempts = createLoginLimiter()
+const session = createStaffSession('service-records', ['teacher'])
 
 export default defineEventHandler(async event => {
   privateResponse(event)
@@ -14,7 +14,7 @@ export default defineEventHandler(async event => {
   const body = await readBody(event)
   const action = body?.action
   if (action === 'logout') {
-    clearServiceSession(event)
+    session.clear(event)
     return { authenticated: false }
   }
 
@@ -27,17 +27,18 @@ export default defineEventHandler(async event => {
       throw createError({ statusCode: 401, statusMessage: 'Identity verification failed' })
     }
     attempts.clear(key)
-    writeServiceSession(event, config, now)
+    session.write(event, config, 'teacher', now)
     return { authenticated: true }
   }
 
-  requireServiceSession(event, config)
+  session.require(event, config)
   if (action === 'list') return { students: await readServiceTotals(db, 'real_name') }
-  const { studentId, delta } = body || {}
+  const { studentId, delta, setTo } = body || {}
   if (typeof studentId !== 'string' || !studentId || studentId.length > 80) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid student' })
   }
   if (action === 'history') return { records: await readServiceHistory(db, studentId) }
-  if (action === 'add' && (delta === 1 || delta === -1)) return addServiceRecord(db, studentId, delta)
+  if (action === 'add' && (delta === 1 || delta === -1)) return addServiceRecord(db, studentId, { delta })
+  if (action === 'set' && Number.isInteger(setTo) && setTo >= 0 && setTo <= 999) return addServiceRecord(db, studentId, { setTo })
   throw createError({ statusCode: 400, statusMessage: 'Invalid service action' })
 })

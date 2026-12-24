@@ -21,18 +21,26 @@
         <li v-for="student in students" :key="student.id">
           <div class="row">
             <span class="name">{{ student.seat }} 號 {{ student.name }}</span>
-            <button type="button" :aria-label="`${student.name} 減一次`" :disabled="pending[student.id] || !student.total" @click="change(student, -1)">−1</button>
+            <button type="button" :aria-label="`${student.name} 減一次`" :disabled="pending[student.id] || !student.total" @click="change(student, { action: 'add', delta: -1 })">−1</button>
             <strong aria-live="polite">{{ student.total }}</strong>
-            <button type="button" class="primary" :aria-label="`${student.name} 加一次`" :disabled="pending[student.id]" @click="change(student, 1)">＋1</button>
+            <button type="button" class="primary" :aria-label="`${student.name} 加一次`" :disabled="pending[student.id]" @click="change(student, { action: 'add', delta: 1 })">＋1</button>
           </div>
-          <button type="button" class="history-button" :aria-expanded="openId === student.id" @click="toggleHistory(student)">
-            {{ openId === student.id ? '收起紀錄' : '查看紀錄' }}
-          </button>
+          <form v-if="settingId === student.id" class="set-form" novalidate @submit.prevent="saveNumber(student)">
+            <input v-model="numberText" type="text" inputmode="numeric" maxlength="3" :aria-label="`${student.name} 的次數`" :disabled="pending[student.id]" />
+            <button type="submit" class="primary" :disabled="pending[student.id] || !/^\d{1,3}$/.test(numberText)">確定</button>
+            <button type="button" @click="settingId = ''">取消</button>
+          </form>
+          <div class="links">
+            <button v-if="settingId !== student.id" type="button" class="history-button" @click="settingId = student.id; numberText = String(student.total)">設定數字</button>
+            <button type="button" class="history-button" :aria-expanded="openId === student.id" @click="toggleHistory(student)">
+              {{ openId === student.id ? '收起紀錄' : '查看紀錄' }}
+            </button>
+          </div>
           <ol v-if="openId === student.id" class="history">
             <li v-if="!records.length">{{ loadingHistory ? '載入中…' : '還沒有紀錄。' }}</li>
             <li v-for="record in records" :key="record.id">
               <time :datetime="record.created_at">{{ formatTime(record.created_at) }}</time>
-              <span :class="{ minus: record.delta < 0 }">{{ record.delta > 0 ? '＋1' : '−1' }}</span>
+              <span :class="{ minus: record.delta < 0 }">{{ describe(record) }}</span>
             </li>
           </ol>
         </li>
@@ -53,9 +61,13 @@ const students = ref([])
 const pending = reactive({})
 const openId = ref('')
 const records = ref([])
+const settingId = ref('')
+const numberText = ref('')
 const loadingHistory = ref(false)
 const timeFormat = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
 const formatTime = value => timeFormat.format(new Date(value))
+const signed = delta => delta > 0 ? `＋${delta}` : `−${-delta}`
+const describe = record => record.set_to == null ? signed(record.delta) : `設定為 ${record.set_to}（${signed(record.delta)}）`
 const manage = body => $fetch('/api/service-records/manage', { method: 'POST', body, retry: 0, timeout: 10000 })
 const status = err => err.statusCode ?? err.response?.status
 
@@ -101,13 +113,18 @@ async function logout() {
   }
 }
 
-async function change(student, delta) {
+async function saveNumber(student) {
+  if (await change(student, { action: 'set', setTo: Number(numberText.value) })) settingId.value = ''
+}
+
+async function change(student, request) {
   pending[student.id] = true
   error.value = ''
   try {
-    const result = await manage({ action: 'add', studentId: student.id, delta })
+    const result = await manage({ ...request, studentId: student.id })
     student.total = result.total
-    if (openId.value === student.id) records.value = [result.record, ...records.value]
+    if (result.record && openId.value === student.id) records.value = [result.record, ...records.value]
+    return true
   } catch (err) {
     // 逾時的請求可能已經寫入，因此重新讀取實際次數
     if (status(err) !== 401) await load().catch(() => {})
@@ -159,7 +176,10 @@ button:disabled { opacity: .5; cursor: default; }
 .row { display: flex; align-items: center; gap: 8px; }
 .name { flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 650; overflow-wrap: anywhere; }
 .row strong { min-width: 2.2ch; text-align: center; font-size: 1.5rem; }
-.history-button { margin-top: 4px; padding: 0 4px; border: 0; background: none; color: #08734a; text-decoration: underline; font-size: .9rem; }
+.set-form { display: flex; gap: 8px; margin-top: 8px; }
+.set-form input { width: 5em; min-height: 44px; box-sizing: border-box; padding: 6px 10px; border: 1px solid #8fb8a2; border-radius: 8px; font: inherit; font-size: 1.1rem; text-align: center; }
+.links { display: flex; gap: 16px; margin-top: 4px; }
+.history-button { padding: 0 4px; border: 0; background: none; color: #08734a; text-decoration: underline; font-size: .9rem; }
 .history { max-height: 220px; overflow-y: auto; margin: 0; padding: 6px 4px 0; list-style: none; border-top: 1px solid #dcebe3; }
 .history li { display: flex; justify-content: space-between; padding: 3px 0; font-variant-numeric: tabular-nums; }
 .minus { color: #a22826; }

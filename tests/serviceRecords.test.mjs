@@ -23,18 +23,27 @@ function fakeDb() {
 
 test('each press adds a record and totals include students without records', async () => {
   const db = fakeDb()
-  assert.equal((await addServiceRecord(db, '7', 1)).total, 1)
-  assert.equal((await addServiceRecord(db, '7', 1)).total, 2)
-  assert.equal((await addServiceRecord(db, '7', -1)).total, 1)
+  assert.equal((await addServiceRecord(db, '7', { delta: 1 })).total, 1)
+  assert.equal((await addServiceRecord(db, '7', { delta: 1 })).total, 2)
+  assert.equal((await addServiceRecord(db, '7', { delta: -1 })).total, 1)
   assert.equal(db.records.length, 3)
   assert.deepEqual((await readServiceTotals(db, 'hidden_name')).map(s => [s.name, s.total]), [['王O明', 1], ['李O華', 0]])
 })
 
 test('counts cannot go below zero and unknown students are rejected', async () => {
   const db = fakeDb()
-  await assert.rejects(addServiceRecord(db, '7', -1), { statusCode: 409 })
-  await assert.rejects(addServiceRecord(db, '99', 1), { statusCode: 404 })
+  await assert.rejects(addServiceRecord(db, '7', { delta: -1 }), { statusCode: 409 })
+  await assert.rejects(addServiceRecord(db, '99', { delta: 1 }), { statusCode: 404 })
   assert.equal(db.records.length, 0)
+})
+
+test('setting a number records the difference and skips unchanged values', async () => {
+  const db = fakeDb()
+  const result = await addServiceRecord(db, '7', { setTo: 5 })
+  assert.deepEqual([result.total, result.record.delta, result.record.set_to], [5, 5, 5])
+  assert.equal((await addServiceRecord(db, '7', { setTo: 2 })).record.delta, -3)
+  assert.equal((await addServiceRecord(db, '7', { setTo: 2 })).record, null)
+  assert.equal(db.records.length, 2)
 })
 
 test('login attempts are limited and expire', () => {
