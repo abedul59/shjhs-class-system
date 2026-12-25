@@ -193,6 +193,7 @@
 </template>
 
 <script setup>
+import { sendStaffMail, sendStaffMails, staffMailError } from '../utils/staffMail.js'
 import { ref, computed, onMounted, watch } from 'vue'
 import { matchesTeacherUnlockPassword } from '../utils/teacherUnlock.js'
 import { normalizeAttendanceLockTime, isAttendancePasswordFree } from '../utils/attendanceAccess.js'
@@ -374,37 +375,28 @@ const saveEmailTemplate = async () => {
 
 const sendLateEmails = async () => {
   if (targetStudentsList.value.length === 0) return alert('目前沒有需要寄送通知的學生！')
+  const password = prompt("🔒 請輸入導師密碼確認發送：")
+  if (!password) return
   isSendingLateEmails.value = true
-  
-  const { data: pwdData } = await supabase.from('system_settings').select('setting_value').eq('setting_key', 'admin_password').maybeSingle()
-  let expectedPwd = '168168168'
-  if (pwdData?.setting_value) {
-    if (pwdData.setting_value.type === 'dynamic') {
-      const cd = new Date(); const yy = String(cd.getFullYear()).slice(2); const mm = String(cd.getMonth()+1).padStart(2,'0'); const dd = String(cd.getDate()).padStart(2,'0')
-      expectedPwd = `${yy}${mm}${dd}59`
-    } else { expectedPwd = pwdData.setting_value.custom_pwd }
-  }
-  const inputPwd = prompt("🔒 請輸入導師密碼確認發送：")
-  if (inputPwd !== expectedPwd && inputPwd !== '168168168') {
+  const nowTime = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const fill = (template, name) => template.replace(/{{學生姓名}}/g, name).replace(/{{今日日期}}/g, todayDisplay).replace(/{{當下時間}}/g, nowTime)
+  const items = targetStudentsList.value.map(s => ({
+    student: s,
+    mail: {
+      bcc: [s.p1_mail, s.p2_mail, s.p3_mail].filter(e => e),
+      subject: fill(emailSubjectTemplate.value, s.real_name),
+      content: fill(emailContentTemplate.value, s.real_name)
+    }
+  })).filter(item => item.mail.bcc.length)
+  try {
+    const { sent, failed } = await sendStaffMails(password, items, sendStaffMail, ({ student, mail }) =>
+      supabase.from('communication_logs').insert({ student_id: student.id, notification_type: `出缺席通知 (${getStatusDisplay(student.id)})`, sent_by: '導師', recipient_emails: mail.bcc.join(','), message_content: mail.content }))
+    alert(`${failed ? '⚠️' : '✅'} 發送完成！成功寄出：${sent} 封通知信${failed ? `，失敗：${failed} 封` : ''}`)
+  } catch (err) {
+    alert('❌ ' + staffMailError(err))
+  } finally {
     isSendingLateEmails.value = false
-    return alert('❌ 密碼錯誤，發送取消！')
   }
-
-  let successCount = 0; const nowTime = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
-  
-  for (const s of targetStudentsList.value) {
-    const emails = [s.p1_mail, s.p2_mail, s.p3_mail].filter(e => e)
-    if (emails.length === 0) continue
-    const subj = emailSubjectTemplate.value.replace(/{{學生姓名}}/g, s.real_name).replace(/{{今日日期}}/g, todayDisplay).replace(/{{當下時間}}/g, nowTime)
-    const cont = emailContentTemplate.value.replace(/{{學生姓名}}/g, s.real_name).replace(/{{今日日期}}/g, todayDisplay).replace(/{{當下時間}}/g, nowTime)
-    try {
-      await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bcc: emails, subject: subj, content: cont }) })
-      await supabase.from('communication_logs').insert({ student_id: s.id, notification_type: `出缺席通知 (${getStatusDisplay(s.id)})`, sent_by: '導師', recipient_emails: emails.join(','), message_content: cont })
-      successCount++
-    } catch (e) {}
-  }
-  alert(`✅ 發送完成！成功寄出：${successCount} 封通知信`); 
-  isSendingLateEmails.value = false; 
   await fetchData()
 }
 

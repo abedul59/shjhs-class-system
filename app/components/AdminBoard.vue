@@ -319,6 +319,7 @@
 </template>
 
 <script setup>
+import { sendStaffMail, staffMailError } from '../utils/staffMail.js'
 import { ref, computed, onMounted, watch } from 'vue'
 import ParentNoticeBoard from '../../components/home/ParentNoticeBoard.vue'
 import { useFormatters } from '../composables/useFormatters.js'
@@ -680,31 +681,12 @@ const sendNoticeEmail = async () => {
     return alert('❌ 請至少選擇一個收件人！')
   }
 
+  const password = prompt(`🔒 準備發送給 ${targetEmails.length} 個信箱。\n請輸入導師密碼確認：`)
+  if (!password) return
   isSendingEmail.value = true
   try {
-    const { data: pwdData } = await supabase.from('system_settings').select('setting_value').eq('setting_key', 'admin_password').maybeSingle()
-    let expectedPwd = '168168168'
-    if (pwdData?.setting_value) {
-      if (pwdData.setting_value.type === 'dynamic') {
-        const yy = String(d.getFullYear()).slice(2); const mm = String(d.getMonth()+1).padStart(2,'0'); const dd = String(d.getDate()).padStart(2,'0')
-        expectedPwd = `${yy}${mm}${dd}59`
-      } else { expectedPwd = pwdData.setting_value.custom_pwd }
-    }
-    const inputPwd = prompt(`🔒 準備發送給 ${targetEmails.length} 個信箱。\n請輸入導師密碼確認：`)
-    if (inputPwd !== expectedPwd && inputPwd !== '168168168') {
-      isSendingEmail.value = false; return alert('❌ 密碼錯誤，發送取消！')
-    }
+    await sendStaffMail(password, { bcc: targetEmails, subject: noticePreviewSubject.value, content: noticePreviewContent.value })
 
-    await fetch('/api/send-email', { 
-      method: 'POST', 
-      headers: { 'Content-Type': 'application/json' }, 
-      body: JSON.stringify({ 
-        bcc: targetEmails, 
-        subject: noticePreviewSubject.value, 
-        content: noticePreviewContent.value 
-      }) 
-    })
-    
     await supabase.from('communication_logs').insert({ 
       student_id: null, 
       notification_type: '須知推播', 
@@ -715,7 +697,7 @@ const sendNoticeEmail = async () => {
     
     alert(`✅ 已成功推播至 ${targetEmails.length} 個家長/學生信箱！`)
   } catch(e) { 
-    alert("❌ 推播失敗: " + e.message) 
+    alert('❌ ' + staffMailError(e)) 
   } finally { 
     isSendingEmail.value = false 
   }

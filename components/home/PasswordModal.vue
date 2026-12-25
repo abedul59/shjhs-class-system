@@ -32,7 +32,7 @@ watch(() => props.show, () => { pwdInput.value = '' })
 
 const submit = () => {
   const role = passwordModalRole(pwdInput.value, props.target, props.officerPasswords)
-  if (role) emit('success', { target: props.target, role })
+  if (role) emit('success', { target: props.target, role, password: pwdInput.value })
   else {
     void trackVisitorEvent({ kind: 'operation', label: '密碼驗證', details: props.target, outcome: '失敗' })
     alert('❌ 密碼錯誤！請確認密碼是否正確。')

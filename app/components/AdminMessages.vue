@@ -197,6 +197,7 @@
 </template>
 
 <script setup>
+import { sendStaffMail, sendStaffMails, staffMailError } from '../utils/staffMail.js'
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 const supabase = useSupabaseClient()
 
@@ -431,42 +432,13 @@ const sendNoticeEmail = async () => {
   const targetEmails = availableRecipients.value.filter(p => p.selected).map(p => p.email)
   if (targetEmails.length === 0) return alert('❌ 請至少選擇一個收件人！')
 
+  const password = prompt(`🔒 準備獨立發送給 ${targetEmails.length} 個信箱。\n請輸入導師密碼確認：`)
+  if (!password) return
   isSendingEmail.value = true
   try {
-    const { data: pwdData } = await supabase.from('system_settings').select('setting_value').eq('setting_key', 'admin_password').maybeSingle()
-    let expectedPwd = '168168168'
-    if (pwdData?.setting_value) {
-      if (pwdData.setting_value.type === 'dynamic') {
-        const d = new Date()
-        const yy = String(d.getFullYear()).slice(2); const mm = String(d.getMonth()+1).padStart(2,'0'); const dd = String(d.getDate()).padStart(2,'0')
-        expectedPwd = `${yy}${mm}${dd}59`
-      } else { expectedPwd = pwdData.setting_value.custom_pwd }
-    }
-    const inputPwd = prompt(`🔒 準備獨立發送給 ${targetEmails.length} 個信箱。\n請輸入導師密碼確認：`)
-    if (inputPwd !== expectedPwd && inputPwd !== '168168168') {
-      isSendingEmail.value = false; return alert('❌ 密碼錯誤，發送取消！')
-    }
-
-    let successCount = 0
     const pureTextContent = noticeEmailContentTemplate.value
-
-    for (const email of targetEmails) {
-      try {
-        await fetch('/api/send-email', { 
-          method: 'POST', 
-          headers: { 'Content-Type': 'application/json' }, 
-          body: JSON.stringify({ 
-            to: email,
-            subject: noticeEmailSubjectTemplate.value, 
-            content: pureTextContent 
-          }) 
-        })
-        successCount++
-        await new Promise(resolve => setTimeout(resolve, 1500))
-      } catch (err) {
-        console.error(`寄送給 ${email} 失敗:`, err)
-      }
-    }
+    const items = targetEmails.map(email => ({ mail: { to: email, subject: noticeEmailSubjectTemplate.value, content: pureTextContent } }))
+    const { sent: successCount, failed } = await sendStaffMails(password, items, sendStaffMail, null, 1500)
     
     await supabase.from('communication_logs').insert({ 
       student_id: null, 
@@ -476,9 +448,9 @@ const sendNoticeEmail = async () => {
       message_content: pureTextContent 
     })
     
-    alert(`✅ 已採用「純文字安全模式」成功獨立發送至 ${successCount} 個信箱！`)
+    alert(`${failed ? '⚠️' : '✅'} 已採用「純文字安全模式」成功獨立發送至 ${successCount} 個信箱${failed ? `，失敗 ${failed} 個` : ''}！`)
   } catch(e) { 
-    alert("❌ 推播過程中發生異常: " + e.message) 
+    alert('❌ ' + staffMailError(e)) 
   } finally { 
     isSendingEmail.value = false 
   }

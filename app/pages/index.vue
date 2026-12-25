@@ -224,7 +224,8 @@
     />
     <EmergencyModal 
       v-if="showEmergencyModal" 
-      @close="showEmergencyModal = false" 
+      :password="emergencyPassword"
+      @close="showEmergencyModal = false; emergencyPassword = ''" 
     />
   </div>
   <AttendanceTimeDialog v-if="attendanceTimeRequest" :student-name="attendanceTimeRequest.student.real_name || attendanceTimeRequest.student.hidden_name" :status="attendanceTimeRequest.status" :initial-time="attendanceTimeRequest.initialTime" @confirm="finishAttendanceTime" @cancel="finishAttendanceTime()" />
@@ -279,6 +280,7 @@ const updateTime = () => { nowTick.value = Date.now(); currentTime.value = taiwa
 
 // 狀態控制
 const showEmergencyModal = ref(false)
+const emergencyPassword = ref('')
 const showSeatingChartLocal = ref(false)
 const showSmallSeatMap = ref(false)
 const showSportsDetails = useState('sports-details-open', () => false)
@@ -404,11 +406,11 @@ const lockAttendanceBoard = () => {
   if (pwdTarget.value === 'attendance') showPwdModal.value = false
 }
 
-const handlePwdSuccess = async ({ target, role }) => {
+const handlePwdSuccess = async ({ target, role, password }) => {
   showPwdModal.value = false; currentEditorRole.value = role
   if (target === 'attendance' && role !== 'teacher' && role !== '導師') return alert('❌ 點名板僅限導師解鎖！')
   void logRoleVisit(role, target)
-  if (target === 'emergency') showEmergencyModal.value = true
+  if (target === 'emergency') { emergencyPassword.value = password; showEmergencyModal.value = true }
   else if (target === 'contact') { isEditingContact.value = true; editingContactItems.value = editableContactBookItems(contactBookItems.value) }
   else if (target === 'classNotes') {
     isEditingClassNotes.value = true
