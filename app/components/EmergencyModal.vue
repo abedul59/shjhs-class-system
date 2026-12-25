@@ -84,8 +84,11 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { sendStaffMail, staffMailError } from '../utils/staffMail.js'
 const supabase = useSupabaseClient()
+const props = defineProps({ password: String })
 const emit = defineEmits(['close'])
+let password = props.password
 
 const studentList = ref([])
 const selectedStudent = ref('')
@@ -139,20 +142,17 @@ const applyTemplate = (type) => {
 }
 
 const sendNotification = async () => {
+  password ||= prompt('🔒 請輸入導師密碼確認發送：')
+  if (!password) return
   isSending.value = true
+  let mailed = false
   try {
-    // 💡 修正 <br> 漏出問題：嚴格區分文字(帶 \n) 與 HTML(帶 <br>)
-    await $fetch('/api/send-email', {
-      method: 'POST',
-      body: {
-        to: selectedEmails.value,
-        subject: `【緊急通知】${selectedStudent.value.real_name} 身體不適聯繫`,
-        text: messageContent.value,          // 給純文字寄信器用
-        content: messageContent.value,       // 避免後端預設抓 content
-        message: messageContent.value,       // 避免後端預設抓 message
-        html: formattedMessage.value         // 給支援 HTML 的寄信器用
-      }
+    await sendStaffMail(password, {
+      to: selectedEmails.value,
+      subject: `【緊急通知】${selectedStudent.value.real_name} 身體不適聯繫`,
+      content: messageContent.value
     })
+    mailed = true
 
     const { error: dbError } = await supabase.from('communication_logs').insert({
       student_id: selectedStudent.value.id,
@@ -167,7 +167,8 @@ const sendNotification = async () => {
     alert('✅ 緊急通知已成功發送至家長信箱，並已留下系統紀錄！')
     emit('close')
   } catch (error) {
-    alert('❌ 發送失敗：' + error.message)
+    if ((error.statusCode ?? error.response?.status) === 401) password = ''
+    alert('❌ ' + (mailed ? '信件已寄出，但' + error.message : staffMailError(error)))
     console.error(error)
   } finally {
     isSending.value = false

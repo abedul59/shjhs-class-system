@@ -94,6 +94,7 @@
 </template>
 
 <script setup>
+import { sendStaffMail, sendStaffMails, staffMailError } from '../utils/staffMail.js'
 import { ref, computed, onMounted } from 'vue'
 const supabase = useSupabaseClient()
 const adminStudents = ref([]); const subjectTeachers = ref([]); const allAssignments = ref([]); const allSubmissions = ref([])
@@ -143,36 +144,25 @@ const triggerPrint = () => {
 }
 
 const sendHomeworkEmails = async () => {
+  const password = prompt("🔒 請輸入導師密碼確認發送：")
+  if (!password) return
   isSendingHomework.value = true
-  
-  const { data: pwdData } = await supabase.from('system_settings').select('setting_value').eq('setting_key', 'admin_password').maybeSingle()
-  let expectedPwd = '168168168'
-  if (pwdData?.setting_value) {
-    if (pwdData.setting_value.type === 'dynamic') {
-      const cd = new Date(); const yy = String(cd.getFullYear()).slice(2); const mm = String(cd.getMonth()+1).padStart(2,'0'); const dd = String(cd.getDate()).padStart(2,'0')
-      expectedPwd = `${yy}${mm}${dd}59`
-    } else { expectedPwd = pwdData.setting_value.custom_pwd }
-  }
-  const inputPwd = prompt("🔒 請輸入導師密碼確認發送：")
-  if (inputPwd !== expectedPwd && inputPwd !== '168168168') {
-    isSendingHomework.value = false
-    return alert('❌ 密碼錯誤，發送取消！')
-  }
-
-  let successCount = 0
-  for (const s of studentAssignmentStats.value) {
-    if (s.emails.length === 0) continue
-    const subj = hwEmailSubjectTemplate.value.replace(/{{學生姓名}}/g, s.real_name)
+  const items = studentAssignmentStats.value.filter(s => s.emails.length).map(s => {
+    const subject = hwEmailSubjectTemplate.value.replace(/{{學生姓名}}/g, s.real_name)
     const submittedStr = s.submitted.length ? s.submitted.map(a => `[${a.subject_name}] ${a.title}`).join('\n') : '無'
     const missingStr = s.missing.length ? s.missing.map(a => `[${a.subject_name}] ${a.title} (期限: ${a.deadline || '未定'})`).join('\n') : '無'
-    const cont = hwEmailContentTemplate.value.replace(/{{學生姓名}}/g, s.real_name).replace(/{{已交清單}}/g, submittedStr).replace(/{{缺交清單}}/g, missingStr)
-    try {
-      await fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bcc: s.emails, subject: subj, content: cont }) })
-      await supabase.from('communication_logs').insert({ student_id: s.id, notification_type: '作業報表群發', sent_by: '導師', recipient_emails: s.emails.join(', '), message_content: cont })
-      successCount++
-    } catch(e) {}
+    const content = hwEmailContentTemplate.value.replace(/{{學生姓名}}/g, s.real_name).replace(/{{已交清單}}/g, submittedStr).replace(/{{缺交清單}}/g, missingStr)
+    return { student: s, mail: { bcc: s.emails, subject, content } }
+  })
+  try {
+    const { sent, failed } = await sendStaffMails(password, items, sendStaffMail, ({ student, mail }) =>
+      supabase.from('communication_logs').insert({ student_id: student.id, notification_type: '作業報表群發', sent_by: '導師', recipient_emails: mail.bcc.join(', '), message_content: mail.content }))
+    alert(`${failed ? '⚠️' : '✅'} 發送完成！成功：${sent} 位${failed ? `，失敗：${failed} 位` : ''}`)
+  } catch (err) {
+    alert('❌ ' + staffMailError(err))
+  } finally {
+    isSendingHomework.value = false
   }
-  alert(`✅ 發送完成！成功：${successCount} 位`); isSendingHomework.value = false
 }
 </script>
 
