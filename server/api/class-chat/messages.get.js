@@ -19,7 +19,7 @@ export default defineEventHandler(async event => {
       .select('id').order('id', { ascending: false }).limit(1))?.[0]?.id ?? 0
     const rows = requireChatData(await db.from(CLASS_CHAT_TABLE).select(CHAT_COLUMNS)
       .gt('id', readChatCursor(after, 0)).lte('id', end).order('id').limit(EXPORT_PAGE_SIZE))
-    return { through: end, messages: rows, hasMore: rows.length === EXPORT_PAGE_SIZE && rows.at(-1).id < end }
+    return { through: end, messages: rows.map(({ class_chat_likes: likes, ...row }) => ({ ...row, likes: likes.length })), hasMore: rows.length === EXPORT_PAGE_SIZE && rows.at(-1).id < end }
   }
 
   const settings = await readChatSettings(db)

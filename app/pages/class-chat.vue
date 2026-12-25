@@ -50,6 +50,9 @@
         <label class="switch"><input v-model="form.student_access" type="checkbox" /> 開放學生進入聊天室</label>
         <label class="switch"><input v-model="form.student_posting" type="checkbox" :disabled="!form.student_access" /> 開放學生留言</label>
         <label class="switch"><input v-model="form.push_enabled" type="checkbox" /> 有新訊息時發送手機通知</label>
+        <p class="hint">每個人要在自己的手機上按一次聊天室右上角的 🔕 開啟通知，之後不必停在聊天室畫面也會收到。</p>
+        <label class="switch"><input v-model="form.email_enabled" type="checkbox" /> 學生有新留言時寄信給導師</label>
+        <p class="hint">寄到後台「家長和學生私訊管理」設定的接收通知信箱；約 1 分鐘內的留言合併成一封。</p>
         <label for="chat-announcement">置頂公告</label>
         <textarea id="chat-announcement" v-model="form.announcement" rows="2" maxlength="200" placeholder="例如：11:30 在大門口集合"></textarea>
         <button class="primary-button" type="submit" :disabled="saving">{{ saving ? '儲存中…' : '儲存設定' }}</button>
@@ -94,9 +97,14 @@
               </form>
               <template v-else>
                 <p>{{ message.content }}</p>
-                <div v-if="role === 'teacher'" class="message-actions">
+                <div class="message-actions">
+                  <button type="button" class="like" :class="{ liked: message.liked }" :disabled="message.liked" :aria-label="message.liked ? `已按愛心，共 ${message.likes} 個` : `按愛心，目前 ${message.likes} 個`" @click="like(message)">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3 15.2 3 8.9A4.9 4.9 0 0 1 12 6.2a4.9 4.9 0 0 1 9 2.7c0 6.3-9 11.6-9 11.6z" /></svg><span v-if="message.likes">{{ message.likes }}</span>
+                  </button>
+                  <template v-if="role === 'teacher'">
                   <button type="button" :disabled="managing" @click="editing = { id: message.id, content: message.content }">編輯</button>
                   <button type="button" class="danger" :disabled="managing" @click="removeMessage(message)">刪除</button>
+                  </template>
                 </div>
               </template>
             </div>
@@ -133,7 +141,7 @@ const supabase = useSupabaseClient()
 const loginOptions = [{ value: 'student', label: '學生登入' }, { value: 'teacher', label: '導師登入' }]
 const loginRole = ref('student')
 const role = ref('')
-const settings = ref({ student_access: true, student_posting: true, push_enabled: true, announcement: '', revision: 0 })
+const settings = ref({ student_access: true, student_posting: true, push_enabled: true, email_enabled: true, announcement: '', revision: 0 })
 const form = ref({ ...settings.value })
 const showSettings = ref(false)
 const inRoom = computed(() => Boolean(role.value) && !showSettings.value)
@@ -166,6 +174,7 @@ const showLatest = ref(false)
 const timeFormat = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const formatTime = value => timeFormat.format(new Date(value))
 let updating = false
+let liking = 0
 let generation = 0
 let timer
 let pendingMessage
@@ -234,8 +243,9 @@ async function saveSettings() {
   saving.value = true
   settingsNotice.value = ''
   try {
-    settings.value = (await manage({ action: 'settings', settings: form.value })).settings
-    settingsNotice.value = '設定已儲存。'
+    const result = await manage({ action: 'settings', settings: form.value })
+    settings.value = result.settings
+    settingsNotice.value = result.emailReady ? '設定已儲存。' : '設定已儲存，但後台還沒有設定接收通知信箱，因此不會寄信。'
   } catch (err) {
     if (status(err) === 401) handleRoomError(err, '')
     else settingsNotice.value = '儲存失敗，請再試一次。'
@@ -283,6 +293,24 @@ function removeMessage(message) {
     await manage({ action: 'delete', id: message.id })
     messages.value = messages.value.filter(item => item.id !== message.id)
   })
+}
+
+// 按下立即顯示，不能取消；失敗時還原
+async function like(message) {
+  if (message.liked) return
+  generation++ // 捨棄進行中的更新，避免舊資料蓋回畫面
+  liking++
+  mergeMessages([{ ...message, liked: true, likes: message.likes + 1 }])
+  try {
+    mergeMessages([(await api('like', { method: 'POST', body: { id: message.id } })).message])
+  } catch (err) {
+    if (status(err) === 404) messages.value = messages.value.filter(item => item.id !== message.id)
+    else if (role.value) mergeMessages([message])
+    if ([401, 403].includes(status(err))) handleRoomError(err, '')
+    else error.value = status(err) === 404 ? '這則訊息已被刪除。' : '愛心未送出，請再試一次。'
+  } finally {
+    liking--
+  }
 }
 
 function togglePush() {
@@ -341,7 +369,7 @@ function handleRoomError(err, fallback) {
 }
 
 async function refresh() {
-  if (!role.value || updating || busy.value || sending.value || managing.value || loadingOlder.value || document.hidden) return
+  if (!role.value || updating || busy.value || sending.value || managing.value || liking || loadingOlder.value || document.hidden) return
   const currentGeneration = generation
   updating = true
   try {
@@ -368,7 +396,8 @@ async function refresh() {
     } else if (!messages.value.length || result.messages[0]?.id > lastId) {
       messages.value = result.messages
       hasOlder.value = result.hasOlder
-    } else if (hasNew) {
+    } else if (result.messages.length) {
+      // 一併更新近期訊息的愛心數
       mergeMessages(result.messages)
     }
     settings.value = result.settings
@@ -476,6 +505,13 @@ h2 { margin: 0; font-size: 1.15rem; }
 .room-notices { max-height: 30dvh; overflow-y: auto; }
 .room-notices .error { padding: 8px 14px; margin: 0; }
 .message-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 4px; }
+.hint { margin: 0; color: #4d6262; font-size: .92rem; line-height: 1.45; }
+.message-actions button.like { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 40px; margin-right: auto; padding: 0 6px; border: 0; background: none; color: #234747; font-weight: 700; }
+.like svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.message-actions button.liked { opacity: 1; color: #c4193c; }
+.liked svg { fill: currentColor; animation: like-pop .3s ease-out; }
+@keyframes like-pop { 50% { transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .liked svg { animation: none; } }
 .message-actions button { min-height: 36px; min-width: 52px; border: 1px solid #b9ccc8; border-radius: 8px; background: #ffffffb3; color: #234747; font: inherit; font-size: .9rem; cursor: pointer; }
 .message-actions .danger { color: #a22826; border-color: #dfb3b2; }
 .edit-form { display: grid; gap: 8px; margin-top: 6px; width: min(70vw, 460px); }

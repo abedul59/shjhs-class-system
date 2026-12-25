@@ -11,9 +11,9 @@ function csvCell(value) {
 export function chatMessagesToCsv(messages) {
   const rows = messages.map(message => [
     csvTime.format(new Date(message.created_at)), message.sender_role === 'teacher' ? '導師' : '學生',
-    message.sender_name, message.content, message.edited_at ? csvTime.format(new Date(message.edited_at)) : ''
+    message.sender_name, message.content, message.edited_at ? csvTime.format(new Date(message.edited_at)) : '', message.likes ?? 0
   ])
-  return '\uFEFF' + [['時間', '身分', '名稱', '內容', '編輯時間'], ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
+  return '\uFEFF' + [['時間', '身分', '名稱', '內容', '編輯時間', '愛心數'], ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
 }
 
 export async function exportClassChat(format) {
