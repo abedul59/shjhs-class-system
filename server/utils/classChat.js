@@ -1,9 +1,10 @@
 import { createError } from 'h3'
 
 export const CLASS_CHAT_TABLE = 'class_chat_messages'
-export const CHAT_COLUMNS = 'id, created_at, sender_role, sender_id, sender_name, content, edited_at'
+export const CHAT_COLUMNS = 'id, created_at, sender_role, sender_id, sender_name, content, edited_at, class_chat_likes(user_key)'
+export const CHAT_LIKES_TABLE = 'class_chat_likes'
 export const CHAT_SETTINGS_TABLE = 'class_chat_settings'
-export const CHAT_SETTINGS_COLUMNS = 'student_access, student_posting, push_enabled, announcement, revision'
+export const CHAT_SETTINGS_COLUMNS = 'student_access, student_posting, push_enabled, email_enabled, announcement, revision'
 export const CHAT_PAGE_SIZE = 60
 export const EXPORT_PAGE_SIZE = 250
 
@@ -22,9 +23,11 @@ export function readChatCursor(value, fallback) {
   return Number(value)
 }
 
+export const chatUserKey = identity => identity.role === 'teacher' ? 'teacher' : 'student:' + identity.studentId
+
 export function publicChatMessage(row, identity) {
-  const { sender_id, ...message } = row
-  return { ...message, mine: row.sender_role === identity.role && sender_id === identity.studentId }
+  const { sender_id, class_chat_likes: likes = [], ...message } = row
+  return { ...message, likes: likes.length, liked: likes.some(like => like.user_key === chatUserKey(identity)), mine: row.sender_role === identity.role && sender_id === identity.studentId }
 }
 
 export function requireChatTeacher(identity) {
@@ -54,7 +57,7 @@ export function requireChatPosting(identity, settings) {
 }
 
 export function validateChatSettings(value) {
-  const flags = ['student_access', 'student_posting', 'push_enabled']
+  const flags = ['student_access', 'student_posting', 'push_enabled', 'email_enabled']
   if (!value || flags.some(key => typeof value[key] !== 'boolean')
     || typeof value.announcement !== 'string' || value.announcement.trim().length > 200) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid class chat settings' })

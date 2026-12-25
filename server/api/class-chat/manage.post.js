@@ -1,6 +1,7 @@
 import { checkMediaRequest, privateResponse } from '../../utils/privateMediaAuth.js'
 import { mediaClient } from '../../utils/privateMessageMedia.js'
 import { readClassChatSession } from '../../utils/classChatAuth.js'
+import { readChatNotifyEmail } from '../../utils/classChatEmail.js'
 import {
   CHAT_COLUMNS, CHAT_SETTINGS_COLUMNS, CHAT_SETTINGS_TABLE, CLASS_CHAT_TABLE,
   publicChatMessage, requireChatData, requireChatTeacher, validateChatContent, validateChatSettings
@@ -16,8 +17,9 @@ export default defineEventHandler(async event => {
   const db = mediaClient(config)
 
   if (body?.action === 'settings') {
-    return { settings: requireChatData(await db.from(CHAT_SETTINGS_TABLE).update(validateChatSettings(body.settings))
-      .eq('id', true).select(CHAT_SETTINGS_COLUMNS).single()) }
+    const settings = requireChatData(await db.from(CHAT_SETTINGS_TABLE).update(validateChatSettings(body.settings))
+      .eq('id', true).select(CHAT_SETTINGS_COLUMNS).single())
+    return { settings, emailReady: !settings.email_enabled || Boolean(await readChatNotifyEmail(db)) }
   }
   if (!['edit', 'delete'].includes(body?.action) || !Number.isSafeInteger(body.id) || body.id < 1) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid class chat action' })
