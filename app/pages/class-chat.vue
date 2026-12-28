@@ -6,7 +6,7 @@
         <h1>全班即時聊天室</h1>
       </div>
       <div v-if="role" class="header-actions">
-        <button v-if="role === 'teacher' && inRoom" class="quiet-button" type="button" @click="openSettings">設定</button>
+        <button v-if="inRoom" class="quiet-button" type="button" @click="openSettings">{{ role === 'teacher' ? '設定' : '說明' }}</button>
         <button v-if="inRoom && pushState !== 'unsupported'" class="quiet-button" type="button"
           :aria-pressed="pushState === 'on'" :disabled="pushBusy" aria-label="手機通知" @click="togglePush">{{ pushState === 'on' ? '🔔' : '🔕' }}<span class="push-label"> {{ pushState === 'on' ? '通知已開' : '開啟通知' }}</span></button>
         <button class="quiet-button" type="button" :disabled="sending || busy" @click="logout">登出</button>
@@ -45,12 +45,12 @@
       <button class="primary-button enter-button" type="button" @click="enterRoom">進入聊天室</button>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-      <form class="card" @submit.prevent="saveSettings">
+      <form v-if="role === 'teacher'" class="card" @submit.prevent="saveSettings">
         <h2>聊天室功能</h2>
         <label class="switch"><input v-model="form.student_access" type="checkbox" /> 開放學生進入聊天室</label>
         <label class="switch"><input v-model="form.student_posting" type="checkbox" :disabled="!form.student_access" /> 開放學生留言</label>
         <label class="switch"><input v-model="form.push_enabled" type="checkbox" /> 有新訊息時發送手機通知</label>
-        <p class="hint">每個人要在自己的手機上按一次聊天室右上角的 🔕 開啟通知，之後不必停在聊天室畫面也會收到。</p>
+        <p class="hint">每個人要在自己的手機上開啟一次，做法請看下方的「手機通知說明」，學生登入後也看得到。</p>
         <label class="switch"><input v-model="form.email_enabled" type="checkbox" /> 學生有新留言時寄信給導師</label>
         <p class="hint">寄到後台「家長和學生私訊管理」設定的接收通知信箱；約 1 分鐘內的留言合併成一封。</p>
         <label for="chat-announcement">置頂公告</label>
@@ -59,7 +59,9 @@
         <p v-if="settingsNotice" role="status">{{ settingsNotice }}</p>
       </form>
 
-      <div class="card">
+      <ChatPushGuide :state="pushState" :busy="pushBusy" :error="pushError" :enabled="settings.push_enabled" @toggle="togglePush" />
+
+      <div v-if="role === 'teacher'" class="card">
         <h2>匯出全部訊息</h2>
         <div class="button-row">
           <button class="quiet-button" type="button" :disabled="exporting" @click="exportAll('csv')">Excel 可開啟（CSV）</button>
@@ -213,12 +215,13 @@ function mergeMessages(incoming) {
   messages.value = [...byId.values()].sort((a, b) => a.id - b.id)
 }
 
-async function openRoom(result) {
+async function openRoom(result, signedIn = false) {
   role.value = result.role
   messages.value = result.messages
   hasOlder.value = result.hasOlder
   settings.value = result.settings
-  if (result.role === 'teacher') openSettings()
+  // 學生登入後先看通知說明；重新整理時直接回到聊天室
+  if (result.role === 'teacher' || signedIn) openSettings()
   initPush()
   await scrollToLatest()
 }
@@ -331,7 +334,7 @@ async function login() {
     birthday.value = ''
     idLast5.value = ''
     teacherCode.value = ''
-    await openRoom(await api('messages'))
+    await openRoom(await api('messages'), true)
   } catch (err) {
     error.value = status(err) === 429 ? '嘗試次數過多，請稍後再試。'
       : status(err) === 403 ? '聊天室目前未開放。'
