@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { applyCheck, canSetCheck } from '../app/utils/contactCheckRules.js'
 import { periodRange, readBoardVisible, summarizeChecks, validateCheckDate, verifyContactStaff } from '../server/utils/contactChecks.js'
 
-const none = { submitted: false, not_written: false, too_short: false, unsigned: false }
+const none = { submitted: false, not_written: false, too_short: false, unsigned: false, late: false, incomplete: false }
 
 test('flags need submission first, and withdrawing clears them', () => {
   const submitted = applyCheck(null, 'submitted', true)
   assert.deepEqual(submitted, { ...none, submitted: true })
-  for (const field of ['not_written', 'too_short', 'unsigned']) {
+  for (const field of ['not_written', 'too_short', 'unsigned', 'late', 'incomplete']) {
     assert.equal(canSetCheck(null, field, true), false)
     assert.equal(canSetCheck(submitted, field, true), true)
   }
@@ -35,14 +35,14 @@ test('dates must exist and not be in the future in Taiwan', () => {
 test('missing counts only days that were actually checked', () => {
   const students = [{ id: 'a' }, { id: 'b' }]
   const checks = [
-    { ...none, student_id: 'a', book_date: '2026-12-21', submitted: true, unsigned: true },
+    { ...none, student_id: 'a', book_date: '2026-12-21', submitted: true, unsigned: true, late: true, incomplete: true },
     { ...none, student_id: 'b', book_date: '2026-12-22', submitted: true },
     { ...none, student_id: 'a', book_date: '2026-12-22', submitted: true },
     { ...none, student_id: 'a', book_date: '2026-12-23' }
   ]
   const { days, rows } = summarizeChecks(students, checks)
   assert.equal(days, 2)
-  assert.deepEqual(rows.map(r => [r.submitted, r.missing, r.unsigned]), [[2, 0, 1], [1, 1, 0]])
+  assert.deepEqual(rows.map(r => [r.submitted, r.missing, r.unsigned, r.late, r.incomplete]), [[2, 0, 1, 1, 1], [1, 1, 0, 0, 0]])
 })
 
 test('teacher and counseling passwords both open the page, but blank ones never do', async () => {
