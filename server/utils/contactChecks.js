@@ -81,10 +81,12 @@ export async function setCheck(db, { studentId, date, field, value }, role) {
   if (typeof studentId !== 'string' || !studentId || studentId.length > 80 || !CHECK_FIELDS.includes(field) || typeof value !== 'boolean') {
     throw createError({ statusCode: 400, statusMessage: 'Invalid check' })
   }
-  if (!data(await db.from('students').select('id').eq('id', studentId).maybeSingle())) {
-    throw createError({ statusCode: 404, statusMessage: 'Student not found' })
-  }
-  const current = data(await db.from(TABLE).select(CHECK_FIELDS.join(', ')).eq('student_id', studentId).eq('book_date', date).maybeSingle())
+  const [student, existing] = await Promise.all([
+    db.from('students').select('id').eq('id', studentId).maybeSingle(),
+    db.from(TABLE).select(CHECK_FIELDS.join(', ')).eq('student_id', studentId).eq('book_date', date).maybeSingle()
+  ])
+  if (!data(student)) throw createError({ statusCode: 404, statusMessage: 'Student not found' })
+  const current = data(existing)
   if (!canSetCheck(current, field, value)) throw createError({ statusCode: 409, statusMessage: 'Submit first' })
   const next = applyCheck(current, field, value)
   data(await db.from(TABLE).upsert({

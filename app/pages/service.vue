@@ -6,6 +6,7 @@
         <NuxtLink to="/" class="home-link">← 首頁</NuxtLink>
         <h1>愛班服務管理</h1>
       </div>
+      <span class="saving" role="status">{{ saving ? '⏳ 儲存中…' : '✓ 已儲存' }}</span>
       <button type="button" @click="logout">登出</button>
     </header>
 
@@ -15,13 +16,13 @@
         <li v-for="student in students" :key="student.id">
           <div class="row">
             <span class="name">{{ student.seat }} 號 {{ student.name }}</span>
-            <button type="button" :aria-label="`${student.name} 減一次`" :disabled="pending[student.id] || !student.total" @click="change(student, { action: 'add', delta: -1 })">−1</button>
+            <button type="button" :aria-label="`${student.name} 減一次`" :disabled="!student.total" @click="change(student, { action: 'add', delta: -1 })">−1</button>
             <strong aria-live="polite">{{ student.total }}</strong>
-            <button type="button" class="primary" :aria-label="`${student.name} 加一次`" :disabled="pending[student.id]" @click="change(student, { action: 'add', delta: 1 })">＋1</button>
+            <button type="button" class="primary" :aria-label="`${student.name} 加一次`" @click="change(student, { action: 'add', delta: 1 })">＋1</button>
           </div>
           <form v-if="settingId === student.id" class="set-form" novalidate @submit.prevent="saveNumber(student)">
-            <input v-model="numberText" type="text" inputmode="numeric" maxlength="3" :aria-label="`${student.name} 的次數`" :disabled="pending[student.id]" />
-            <button type="submit" class="primary" :disabled="pending[student.id] || !/^\d{1,3}$/.test(numberText)">確定</button>
+            <input v-model="numberText" type="text" inputmode="numeric" maxlength="3" :aria-label="`${student.name} 的次數`" />
+            <button type="submit" class="primary" :disabled="!/^\d{1,3}$/.test(numberText)">確定</button>
             <button type="button" @click="settingId = ''">取消</button>
           </form>
           <div class="links">
@@ -43,14 +44,14 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { useSaveQueue } from '../composables/useSaveQueue.js'
 
 useHead({ title: '愛班服務管理', bodyAttrs: { class: 'service-page' } })
 const ready = ref(false)
 const busy = ref(true)
 const error = ref('')
 const students = ref([])
-const pending = reactive({})
 const openId = ref('')
 const records = ref([])
 const settingId = ref('')
@@ -62,6 +63,14 @@ const signed = delta => delta > 0 ? `＋${delta}` : `−${-delta}`
 const describe = record => record.set_to == null ? signed(record.delta) : `設定為 ${record.set_to}（${signed(record.delta)}）`
 const manage = body => $fetch('/api/service-records/manage', { method: 'POST', body, retry: 0, timeout: 10000 })
 const status = err => err.statusCode ?? err.response?.status
+
+// 逾時的請求可能已經寫入，因此重新讀取實際次數
+const { saving, enqueue, settled } = useSaveQueue(async (err, name) => {
+  if (status(err) === 401) return fail(err)
+  openId.value = ''
+  const reloaded = await load().then(() => true, () => false)
+  error.value = reloaded ? `${name} 的次數可能未更新，已重新載入，請確認後再操作。` : '連線異常，畫面上的次數可能不正確，請重新整理頁面。'
+})
 
 async function load() {
   students.value = (await manage({ action: 'list' })).students
@@ -93,6 +102,7 @@ async function login(password) {
 }
 
 async function logout() {
+  await settled()
   try {
     await manage({ action: 'logout' })
     ready.value = false
@@ -104,25 +114,23 @@ async function logout() {
   }
 }
 
-async function saveNumber(student) {
-  if (await change(student, { action: 'set', setTo: Number(numberText.value) })) settingId.value = ''
+function saveNumber(student) {
+  change(student, { action: 'set', setTo: Number(numberText.value) })
+  settingId.value = ''
 }
 
-async function change(student, request) {
-  pending[student.id] = true
+// 次數立即變化，再於背景依序儲存；每按一次都是一筆紀錄
+function change(student, request) {
+  student.total = request.action === 'set' ? request.setTo : student.total + request.delta
   error.value = ''
-  try {
-    const result = await manage({ ...request, studentId: student.id })
-    student.total = result.total
-    if (result.record && openId.value === student.id) records.value = [result.record, ...records.value]
-    return true
-  } catch (err) {
-    // 逾時的請求可能已經寫入，因此重新讀取實際次數
-    if (status(err) !== 401) await load().catch(() => {})
-    fail(err, `${student.name} 的次數可能未更新，請確認目前次數後再操作。`)
-  } finally {
-    pending[student.id] = false
-  }
+  enqueue(student, async () => {
+    const { record } = await manage({ ...request, studentId: student.id })
+    if (record && openId.value === student.id) addRecords([record])
+  })
+}
+
+const addRecords = added => {
+  records.value = [...new Map([...records.value, ...added].map(record => [record.id, record])).values()].sort((a, b) => b.id - a.id)
 }
 
 async function toggleHistory(student) {
@@ -136,7 +144,7 @@ async function toggleHistory(student) {
   error.value = ''
   try {
     const result = await manage({ action: 'history', studentId: student.id })
-    if (openId.value === student.id) records.value = result.records
+    if (openId.value === student.id) addRecords(result.records)
   } catch (err) {
     fail(err, '紀錄載入失敗，請再試一次。')
   } finally {
@@ -155,8 +163,9 @@ onMounted(async () => {
 .service { max-width: 1200px; margin: 0 auto; padding: 12px 16px 32px; box-sizing: border-box; color: #17352a; font-family: system-ui, sans-serif; }
 header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 h1 { margin: 4px 0 0; font-size: 1.5rem; }
+.saving { margin-left: auto; margin-right: 12px; color: #3d5a4c; }
 .home-link { color: #08734a; }
-button { min-height: 44px; padding: 6px 14px; border: 1px solid #a9ccb9; border-radius: 8px; background: white; color: #17352a; font: inherit; cursor: pointer; }
+button { min-height: 44px; padding: 6px 14px; border: 1px solid #a9ccb9; border-radius: 8px; background: white; color: #17352a; font: inherit; cursor: pointer; touch-action: manipulation; }
 button:disabled { opacity: .5; cursor: default; }
 .primary { background: #08734a; border-color: #08734a; color: white; font-weight: 700; }
 .error { margin: 0 0 10px; color: #a22826; }

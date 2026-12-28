@@ -1,4 +1,4 @@
-export const CHECK_FIELDS = ['submitted', 'not_written', 'too_short', 'unsigned']
+export const CHECK_FIELDS = ['submitted', 'not_written', 'too_short', 'unsigned', 'late', 'incomplete']
 
 // 必須先繳交，才能標記其他項目；「沒有書寫」與「未滿字數」只能擇一
 export const canSetCheck = (current, field, value) => field === 'submitted' || !value || Boolean(current?.submitted)

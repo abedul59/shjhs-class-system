@@ -11,7 +11,7 @@
       <p v-if="message" class="message" role="status">{{ message }}</p>
       <template v-else>
         <div class="tiles">
-          <div v-for="column in contactColumns" :key="column.key" :class="column.key"><span>{{ column.label }}</span><strong>{{ totalOf(column.key) }}</strong></div>
+          <div v-for="column in contactColumns" :key="column.key" :class="column.key"><ContactLabel :field="column" /><strong>{{ totalOf(column.key) }}</strong></div>
         </div>
         <p class="range">{{ stats.from === stats.to ? stats.from : `${stats.from} ～ ${stats.to}，共檢查 ${stats.days} 天` }}</p>
         <ContactStatsTable :rows="stats.rows" />
@@ -22,6 +22,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import ContactLabel from '../../app/components/ContactLabel.vue'
 import ContactStatsTable from '../../app/components/ContactStatsTable.vue'
 import { useFullscreenBoard } from '../../app/composables/useFullscreenBoard.js'
 import { contactColumns } from '../../app/utils/contactCheckLabels.js'
@@ -65,17 +66,18 @@ button { min-height: 42px; padding: 6px 18px; border: 1px solid #c8d0dc; border-
 button[aria-pressed="true"] { background: #9d174d; border-color: #9d174d; color: white; }
 .close { margin-left: auto; }
 .message { margin: auto; font-size: 1.4rem; }
-.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-.tiles div { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 16px; border-left: 6px solid var(--c); border-radius: 10px; background: white; font-size: clamp(.9rem, 1.4vw, 1.4rem); box-shadow: 0 1px 4px rgba(30, 41, 59, .14); }
+.tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.tiles div { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 12px; border-left: 6px solid var(--c); border-radius: 10px; background: white; font-size: clamp(.82rem, 1.1vw, 1.3rem); line-height: 1.15; word-break: keep-all; box-shadow: 0 1px 4px rgba(30, 41, 59, .14); }
 .tiles strong { color: var(--c); font-size: 1.8em; line-height: 1.2; }
-.submitted { --c: #08734a; } .missing { --c: #475569; } .not_written { --c: #b42318; } .too_short { --c: #b45309; } .unsigned { --c: #6941c6; }
+.submitted { --c: #08734a; } .missing { --c: #475569; } .not_written { --c: #b42318; } .too_short { --c: #b45309; } .unsigned { --c: #6941c6; } .late { --c: #1d5fbf; } .incomplete { --c: #a8177a; }
 .range { margin: 8px 0; color: #526077; }
 @media (max-width: 999px) {
   .contact-stats-board { padding-left: 8px; padding-right: 8px; }
   h2 { flex: 1; } nav { order: 3; width: 100%; } nav button { flex: 1; }
-  button { min-height: 38px; padding: 4px 12px; }
+  button { min-height: 36px; padding: 4px 12px; }
   .tiles { gap: 4px; margin-top: 8px; }
-  .tiles div { flex-direction: column; align-items: center; padding: 3px 1px; border-left: 0; border-top: 4px solid var(--c); font-size: .74rem; white-space: nowrap; }
-  .range { margin: 4px 0; font-size: .85rem; }
+  .tiles div { flex-direction: column; align-items: center; padding: 3px 1px; border-left: 0; border-top: 4px solid var(--c); font-size: .66rem; text-align: center; }
+  .tiles strong { font-size: 1.05rem; line-height: 1.1; }
+  .range { margin: 2px 0; font-size: .85rem; }
 }
 </style>

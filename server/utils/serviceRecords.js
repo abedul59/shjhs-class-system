@@ -31,17 +31,15 @@ async function readTotal(db, studentId) {
 
 // change 為 { delta: 1 | -1 } 或 { setTo: 0–999 }；兩者都新增一筆紀錄
 export async function addServiceRecord(db, studentId, change) {
-  if (!serviceData(await db.from('students').select('id').eq('id', studentId).maybeSingle())) {
-    throw createError({ statusCode: 404, statusMessage: 'Student not found' })
-  }
-  let { delta } = change
-  if (change.setTo !== undefined) {
-    delta = change.setTo - await readTotal(db, studentId)
-    if (!delta) return { record: null, total: change.setTo }
-  } else if (delta < 0 && await readTotal(db, studentId) < 1) {
-    throw createError({ statusCode: 409, statusMessage: 'Count is already zero' })
-  }
+  const [student, before] = await Promise.all([
+    db.from('students').select('id').eq('id', studentId).maybeSingle(),
+    readTotal(db, studentId)
+  ])
+  if (!serviceData(student)) throw createError({ statusCode: 404, statusMessage: 'Student not found' })
+  const delta = change.setTo === undefined ? change.delta : change.setTo - before
+  if (!delta) return { record: null, total: before }
+  if (before + delta < 0) throw createError({ statusCode: 409, statusMessage: 'Count is already zero' })
   const record = serviceData(await db.from('service_records')
     .insert({ student_id: studentId, delta, set_to: change.setTo ?? null }).select(RECORD_COLUMNS).single())
-  return { record, total: await readTotal(db, studentId) }
+  return { record, total: before + delta }
 }
