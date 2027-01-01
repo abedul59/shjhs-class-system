@@ -1,0 +1,204 @@
+<template>
+  <section class="comment-tool">
+    <header>
+      <h3>🎓 AI 導師評語產生器</h3>
+      <p>整合學生自評與導師觀察，產生正向鼓勵的學期評語。名單上的姓名會自動隱藏，不會傳給 AI；綽號請自行避免。</p>
+    </header>
+
+    <fieldset>
+      <legend>一、選擇學生</legend>
+      <div class="picker">
+        <select v-model="studentId" aria-label="學生">
+          <option value="" disabled>請選擇學生</option>
+          <option v-for="item in students" :key="item.id" :value="item.id">{{ item.seat }}號 {{ item.name }}{{ drafts[item.id]?.comment ? ' ✓' : '' }}</option>
+        </select>
+        <button type="button" class="plain" :disabled="!nextStudent" @click="studentId = nextStudent.id">下一位</button>
+      </div>
+      <p class="hint">已完成 {{ finished.length }} / {{ students.length }} 位</p>
+      <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
+    </fieldset>
+
+    <template v-if="draft">
+      <fieldset>
+        <legend>二、學生給自己的學期評語</legend>
+        <p id="self-hint" class="hint">將學生親自寫下的內容貼在這裡，約 100 字。</p>
+        <textarea v-model="draft.student" rows="5" :maxlength="COMMENT_TEXT_LIMIT" aria-label="學生自評" aria-describedby="self-hint"></textarea>
+        <p class="count">{{ countCharacters(draft.student) }} 字</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>三、導師對學生的觀察</legend>
+        <p id="teacher-hint" class="hint">可以記錄學習態度、生活常規、人際互動、責任感、進步情形等。</p>
+        <textarea v-model="draft.teacher" rows="5" :maxlength="COMMENT_TEXT_LIMIT" aria-label="導師觀察" aria-describedby="teacher-hint"></textarea>
+        <p class="count">{{ countCharacters(draft.teacher) }} 字</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>四、評語設定</legend>
+        <div class="options" role="radiogroup" aria-label="評語風格">
+          <strong>評語風格</strong>
+          <label v-for="item in COMMENT_STYLES" :key="item.key"><input v-model="options.style" type="radio" name="comment-style" :value="item.key" />{{ item.label }}（{{ item.hint }}）</label>
+        </div>
+        <div class="options inline" role="radiogroup" aria-label="評語長度">
+          <strong>評語長度</strong>
+          <label v-for="item in COMMENT_LENGTHS" :key="item"><input v-model="options.length" type="radio" name="comment-length" :value="item" />{{ item }}字</label>
+        </div>
+        <div class="options" role="radiogroup" aria-label="評語著重方向">
+          <strong>評語著重方向</strong>
+          <label v-for="item in COMMENT_FOCUSES" :key="item.key"><input v-model="options.focus" type="radio" name="comment-focus" :value="item.key" />{{ item.label }}{{ item.hint ? `（${item.hint}）` : '' }}</label>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="button" class="primary" :disabled="Boolean(busyId) || !hasInput" @click="generate">{{ busyId ? '產生中，約需 10 秒…' : draft.comment ? '重新產生' : '✨ 產生導師評語' }}</button>
+        <button type="button" class="plain" :disabled="!hasInput" @click="copyPrompt">複製提示詞</button>
+      </div>
+      <p class="hint">「複製提示詞」可以貼到 ChatGPT 等其他 AI 使用，同樣不含姓名。</p>
+      <form v-if="needsLogin" class="login" @submit.prevent="loginAndGenerate">
+        <input v-model="password" type="password" placeholder="請輸入密碼" aria-label="密碼" autocomplete="off" required />
+        <button type="submit" class="primary" :disabled="Boolean(busyId)">確認並產生</button>
+      </form>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+      <fieldset class="result">
+        <legend>五、導師評語</legend>
+        <p id="result-hint" class="hint">產生後會出現在這裡，可以直接修改，也可以貼上其他 AI 產生的評語。請確認內容符合實際情形再使用。</p>
+        <textarea v-model="draft.comment" rows="8" aria-label="導師評語" aria-describedby="result-hint"></textarea>
+        <p class="count">{{ countCharacters(draft.comment) }} 字</p>
+        <div class="actions"><button type="button" class="primary" :disabled="!draft.comment.trim()" @click="copy(draft.comment, '已複製這則評語。')">複製評語</button></div>
+      </fieldset>
+    </template>
+
+    <div v-if="finished.length" class="finish">
+      <button type="button" class="plain" @click="copyAll">複製全部已完成的評語（{{ finished.length }} 位）</button>
+      <p class="hint">可以直接貼到 Excel，欄位是座號、姓名、評語。內容只暫存在這個分頁，關閉分頁或登出就會清除，請記得先複製。</p>
+    </div>
+    <p class="notice" :class="{ shown: notice }" role="status">{{ notice }}</p>
+  </section>
+</template>
+
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue'
+import { COMMENT_FOCUSES, COMMENT_LENGTHS, COMMENT_STYLES, COMMENT_SYSTEM, COMMENT_TEXT_LIMIT, commentPrompt, countCharacters, hideNames } from '../utils/teacherComment.js'
+
+const STORAGE = 'teacher_comment_drafts'
+const supabase = useSupabaseClient()
+const students = ref([])
+const studentId = ref('')
+const drafts = ref({})
+const options = ref({ style: 'warm', length: 100, focus: 'balanced' })
+const busyId = ref('')
+const needsLogin = ref(false)
+const password = ref('')
+const loadError = ref('')
+const error = ref('')
+const notice = ref('')
+
+const draft = computed(() => drafts.value[studentId.value])
+const hasInput = computed(() => Boolean(draft.value?.student.trim() || draft.value?.teacher.trim()))
+const finished = computed(() => students.value.filter(item => drafts.value[item.id]?.comment.trim()))
+const nextStudent = computed(() => students.value[students.value.findIndex(item => item.id === studentId.value) + 1])
+
+watch(studentId, id => {
+  if (id && !drafts.value[id]) drafts.value[id] = { student: '', teacher: '', comment: '' }
+  error.value = notice.value = ''
+}, { flush: 'sync' })
+watch([drafts, options], () => {
+  try { sessionStorage.setItem(STORAGE, JSON.stringify({ drafts: drafts.value, options: options.value })) } catch { /* 無法暫存時仍可使用 */ }
+}, { deep: true })
+
+onMounted(async () => {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE))
+    if (saved) { drafts.value = saved.drafts; options.value = saved.options }
+  } catch { /* 忽略損壞的暫存 */ }
+  const { data, error: failure } = await supabase.from('students').select('id, seat_number, real_name, hide_attendance').order('seat_number')
+  if (failure) { loadError.value = '無法讀取學生名單，請重新整理。'; return }
+  students.value = data.filter(row => !row.hide_attendance).map(row => ({ id: String(row.id), seat: row.seat_number, name: row.real_name || '未命名' }))
+})
+
+function request() {
+  const own = students.value.find(item => item.id === studentId.value)?.name
+  const names = students.value.map(item => item.name)
+  const safe = text => hideNames(text, own, names).trim()
+  return { ...options.value, student: safe(draft.value.student), teacher: safe(draft.value.teacher) }
+}
+
+const MESSAGES = {
+  'not-configured': '網站還沒有設定 AI 金鑰，請先使用「複製提示詞」。',
+  'key-rejected': 'AI 金鑰無效或沒有權限，請檢查 Vercel 的 ANTHROPIC_API_KEY。',
+  'request-rejected': 'AI 服務沒有接受這次要求，請檢查 Anthropic 帳戶的餘額與設定。',
+  busy: 'AI 服務忙碌中，請稍後再試。',
+  declined: 'AI 無法處理這段內容，請調整文字後再試。'
+}
+
+async function generate() {
+  const id = studentId.value
+  busyId.value = id
+  error.value = notice.value = ''
+  try {
+    const { comment } = await $fetch('/api/private-media/comment', { method: 'POST', body: request(), retry: 0 })
+    drafts.value[id].comment = comment
+    needsLogin.value = false
+  } catch (err) {
+    const code = err.statusCode ?? err.response?.status
+    if (code === 401 || code === 403) { needsLogin.value = true; error.value = '登入已過期，請再輸入一次密碼。' }
+    else error.value = code === 429 ? '使用次數過多，請 15 分鐘後再試。' : MESSAGES[err.data?.data?.reason] || '評語沒有產生成功，請再試一次。'
+  } finally { busyId.value = '' }
+}
+
+async function loginAndGenerate() {
+  busyId.value = studentId.value
+  error.value = ''
+  try {
+    await $fetch('/api/private-media/session', { method: 'POST', retry: 0, body: {
+      action: 'login', role: 'teacher', password: password.value, timezoneOffset: new Date().getTimezoneOffset()
+    } })
+    password.value = ''
+  } catch (err) {
+    busyId.value = ''
+    error.value = (err.statusCode ?? err.response?.status) === 401 ? '密碼不正確，請再試一次。' : '目前無法驗證，請稍後再試。'
+    return
+  }
+  await generate()
+}
+
+let noticeTimer
+async function copy(text, message) {
+  try { await navigator.clipboard.writeText(text); notice.value = message }
+  catch { notice.value = '無法自動複製，請允許瀏覽器使用剪貼簿後再試。' }
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => { notice.value = '' }, 4000)
+}
+const copyPrompt = () => copy(`${COMMENT_SYSTEM}\n\n${commentPrompt(request())}`, '已複製提示詞。')
+const copyAll = () => copy(finished.value.map(item => [item.seat, item.name, drafts.value[item.id].comment.replace(/\s+/g, ' ').trim()].join('\t')).join('\n'), `已複製 ${finished.value.length} 位學生的評語。`)
+</script>
+
+<style scoped>
+.comment-tool { display: grid; gap: 16px; max-width: 760px; margin: 0 auto; color: #1e293b; line-height: 1.6; }
+h3, p { margin: 0; }
+header p, .hint, .count { color: #526075; font-size: .92rem; }
+fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 14px 16px 16px; border: 1px solid #cbd5e1; border-radius: 12px; }
+legend { padding: 0 6px; font-weight: 700; font-size: 1.08rem; }
+textarea, select, input[type="password"] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; background: white; color: inherit; font: inherit; font-size: 1rem; }
+textarea { resize: vertical; }
+.count { text-align: right; }
+.picker, .actions, .login { display: flex; flex-wrap: wrap; gap: 10px; }
+.picker select, .login input { flex: 1; width: auto; min-width: 0; }
+.options { display: grid; gap: 2px; }
+.options + .options { padding-top: 12px; border-top: 1px solid #e2e8f0; }
+.options label { display: flex; align-items: center; gap: 10px; min-height: 42px; cursor: pointer; }
+.options.inline { display: flex; flex-wrap: wrap; column-gap: 24px; }
+.options.inline strong { width: 100%; }
+input[type="radio"] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #2563eb; }
+button { min-height: 46px; padding: 8px 18px; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer; }
+.primary { border: 1px solid #1d4ed8; background: #1d4ed8; color: white; }
+.actions .primary { flex: 1; }
+.plain { border: 1px solid #94a3b8; background: white; color: #1e293b; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.result { border: 2px solid #15803d; background: #f0fdf4; }
+.finish { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid #cbd5e1; }
+.error { color: #b91c1c; font-weight: 600; }
+.notice.shown { position: sticky; bottom: 12px; padding: 10px 14px; border-radius: 8px; background: #166534; color: white; font-weight: 600; text-align: center; }
+</style>

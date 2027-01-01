@@ -35,6 +35,7 @@
           <button @click="currentTab = 'classChat'" :class="{ active: currentTab === 'classChat' }">💬 全班聊天室設定與匯出</button>
           <button @click="currentTab = 'attendance'" :class="{ active: currentTab === 'attendance' }">⏰ 學生遲到管理</button>
           <button @click="currentTab = 'homework'" :class="{ active: currentTab === 'homework' }">📚 作業繳交推播與科任密碼設定</button>
+          <button @click="currentTab = 'teacherComment'" :class="{ active: currentTab === 'teacherComment' }">🎓 AI 導師評語產生器</button>
           <button @click="currentTab = 'students'" :class="{ active: currentTab === 'students' }">👩‍🎓 學生資料名單管理</button>
           <button @click="currentTab = 'security'" :class="{ active: currentTab === 'security' }">🛡️ 安全與 IP鎖定</button>
           
@@ -75,6 +76,7 @@
         <AdminAnnouncements v-if="currentTab === 'announcements'" />
         <AdminMessages v-if="currentTab === 'messages'" />
         <AdminClassChat v-if="currentTab === 'classChat'" />
+        <AdminTeacherComment v-if="currentTab === 'teacherComment'" />
         <AdminStudents v-if="currentTab === 'students'" />
         <AdminSecurity v-if="currentTab === 'security'" />
         <AdminAudit v-if="currentTab === 'audit'" />
@@ -160,6 +162,7 @@ const handleLogout = async () => {
   isUnlocked.value = false
   passwordInput.value = ''
   sessionStorage.removeItem('main_admin_logged_in')
+  sessionStorage.removeItem('teacher_comment_drafts')
   
   sessionStorage.removeItem('exams_admin_logged_in')
   sessionStorage.removeItem('hygiene_admin_logged_in')
