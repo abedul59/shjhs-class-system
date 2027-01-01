@@ -50,7 +50,7 @@
       </fieldset>
 
       <div class="actions">
-        <button type="button" class="primary" :disabled="Boolean(busyId) || !hasInput" @click="generate">{{ busyId ? '產生中，約需 10 秒…' : draft.comment ? '重新產生' : '✨ 產生導師評語' }}</button>
+        <button type="button" class="primary" :disabled="Boolean(busyId) || !hasInput" @click="generate">{{ busyId ? '產生中，最久約 50 秒…' : draft.comment ? '重新產生' : '✨ 產生導師評語' }}</button>
         <button type="button" class="plain" :disabled="!hasInput" @click="copyPrompt">複製提示詞</button>
       </div>
       <p class="hint">「複製提示詞」可以貼到 ChatGPT 等其他 AI 使用，同樣不含姓名。</p>
@@ -148,6 +148,7 @@ const MESSAGES = {
   'key-rejected': 'AI 金鑰無效或沒有權限，請檢查 Vercel 的 GEMINI_API_KEY。',
   'request-rejected': 'AI 服務沒有接受這次要求，請檢查 Google AI Studio 的專案設定。',
   busy: 'AI 服務忙碌或免費額度暫時用完，請稍後再試。',
+  slow: 'Google 回覆太慢，請稍後再試，或改用下方的「全班一次產生」。',
   declined: 'AI 無法處理這段內容，請調整文字後再試。'
 }
 
