@@ -10,7 +10,6 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@nuxtjs/supabase": "^2.0.4",
     "@supabase/supabase-js": "^2.97.0",
     "fast-xml-parser": "^5.11.2",

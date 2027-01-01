@@ -1,7 +1,7 @@
 import { readCommentRequest } from '../../../app/utils/teacherComment.js'
 import { createLoginLimiter } from '../../utils/loginAttempts.js'
 import { checkMediaRequest, privateResponse, readMediaSession } from '../../utils/privateMediaAuth.js'
-import { writeTeacherComment } from '../../utils/teacherComment.js'
+import { writeTeacherComment } from '../../utils/geminiComment.js'
 
 const usage = createLoginLimiter(80)
 

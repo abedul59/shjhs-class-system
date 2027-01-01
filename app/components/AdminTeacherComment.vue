@@ -2,7 +2,7 @@
   <section class="comment-tool">
     <header>
       <h3>🎓 AI 導師評語產生器</h3>
-      <p>整合學生自評與導師觀察，產生正向鼓勵的學期評語。名單上的姓名會自動隱藏，不會傳給 AI；綽號請自行避免。</p>
+      <p>整合學生自評與導師觀察，產生正向鼓勵的學期評語。名單上的姓名會自動隱藏，不會傳給 AI；綽號、健康或家庭狀況等隱私請不要輸入。</p>
     </header>
 
     <fieldset>
@@ -69,6 +69,19 @@
       </fieldset>
     </template>
 
+    <fieldset>
+      <legend>全班一次產生（免費）</legend>
+      <ol>
+        <li>先替每位學生填好第二、三項，填好的會自動暫存。</li>
+        <li>按「複製全班提示詞」，貼到 ChatGPT 或 Gemini 網頁版。</li>
+        <li>把 AI 的回覆整段貼到下面，按「分配給每位學生」。</li>
+      </ol>
+      <button type="button" class="plain" :disabled="!waiting.length" @click="copyBatch">複製全班提示詞（{{ waiting.length }} 位待產生）</button>
+      <textarea v-model="reply" rows="5" aria-label="AI 的全班回覆" placeholder="把 AI 的回覆整段貼在這裡"></textarea>
+      <button type="button" class="primary" :disabled="!reply.trim()" @click="applyReply">分配給每位學生</button>
+      <p v-if="batchResult" class="hint" role="status">{{ batchResult }}</p>
+    </fieldset>
+
     <div v-if="finished.length" class="finish">
       <button type="button" class="plain" @click="copyAll">複製全部已完成的評語（{{ finished.length }} 位）</button>
       <p class="hint">可以直接貼到 Excel，欄位是座號、姓名、評語。內容只暫存在這個分頁，關閉分頁或登出就會清除，請記得先複製。</p>
@@ -79,7 +92,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { COMMENT_FOCUSES, COMMENT_LENGTHS, COMMENT_STYLES, COMMENT_SYSTEM, COMMENT_TEXT_LIMIT, commentPrompt, countCharacters, hideNames } from '../utils/teacherComment.js'
+import { COMMENT_FOCUSES, COMMENT_LENGTHS, COMMENT_STYLES, COMMENT_SYSTEM, COMMENT_TEXT_LIMIT, batchPrompt, commentPrompt, countCharacters, hideNames, readBatchReply } from '../utils/teacherComment.js'
 
 const STORAGE = 'teacher_comment_drafts'
 const supabase = useSupabaseClient()
@@ -93,10 +106,16 @@ const password = ref('')
 const loadError = ref('')
 const error = ref('')
 const notice = ref('')
+const reply = ref('')
+const batchResult = ref('')
 
 const draft = computed(() => drafts.value[studentId.value])
 const hasInput = computed(() => Boolean(draft.value?.student.trim() || draft.value?.teacher.trim()))
 const finished = computed(() => students.value.filter(item => drafts.value[item.id]?.comment.trim()))
+const waiting = computed(() => students.value.filter(({ id }) => {
+  const item = drafts.value[id]
+  return item && !item.comment.trim() && (item.student.trim() || item.teacher.trim())
+}))
 const nextStudent = computed(() => students.value[students.value.findIndex(item => item.id === studentId.value) + 1])
 
 watch(studentId, id => {
@@ -117,18 +136,18 @@ onMounted(async () => {
   students.value = data.filter(row => !row.hide_attendance).map(row => ({ id: String(row.id), seat: row.seat_number, name: row.real_name || '未命名' }))
 })
 
-function request() {
-  const own = students.value.find(item => item.id === studentId.value)?.name
+function request(id = studentId.value) {
+  const own = students.value.find(item => item.id === id)?.name
   const names = students.value.map(item => item.name)
   const safe = text => hideNames(text, own, names).trim()
-  return { ...options.value, student: safe(draft.value.student), teacher: safe(draft.value.teacher) }
+  return { ...options.value, student: safe(drafts.value[id].student), teacher: safe(drafts.value[id].teacher) }
 }
 
 const MESSAGES = {
   'not-configured': '網站還沒有設定 AI 金鑰，請先使用「複製提示詞」。',
-  'key-rejected': 'AI 金鑰無效或沒有權限，請檢查 Vercel 的 ANTHROPIC_API_KEY。',
-  'request-rejected': 'AI 服務沒有接受這次要求，請檢查 Anthropic 帳戶的餘額與設定。',
-  busy: 'AI 服務忙碌中，請稍後再試。',
+  'key-rejected': 'AI 金鑰無效或沒有權限，請檢查 Vercel 的 GEMINI_API_KEY。',
+  'request-rejected': 'AI 服務沒有接受這次要求，請檢查 Google AI Studio 的專案設定。',
+  busy: 'AI 服務忙碌或免費額度暫時用完，請稍後再試。',
   declined: 'AI 無法處理這段內容，請調整文字後再試。'
 }
 
@@ -171,12 +190,37 @@ async function copy(text, message) {
   noticeTimer = setTimeout(() => { notice.value = '' }, 4000)
 }
 const copyPrompt = () => copy(`${COMMENT_SYSTEM}\n\n${commentPrompt(request())}`, '已複製提示詞。')
+const copyBatch = () => copy(batchPrompt(waiting.value.map(item => ({ ...request(item.id), seat: item.seat }))), `已複製 ${waiting.value.length} 位學生的提示詞。`)
+// 已有評語的學生不覆蓋，避免蓋掉導師改好的內容
+function applyReply() {
+  const filled = []
+  const kept = []
+  const unknown = []
+  for (const { seat, comment } of readBatchReply(reply.value)) {
+    const student = students.value.find(item => Number(item.seat) === seat)
+    if (!student) { unknown.push(seat); continue }
+    const item = drafts.value[student.id] ||= { student: '', teacher: '', comment: '' }
+    if (item.comment.trim()) { kept.push(seat); continue }
+    item.comment = comment
+    filled.push(seat)
+  }
+  if (!filled.length && !kept.length && !unknown.length) {
+    batchResult.value = '找不到【座號】開頭的評語，請確認貼上的是 AI 的完整回覆。'
+    return
+  }
+  batchResult.value = [`已填入 ${filled.length} 位。`,
+    kept.length && `${kept.join('、')} 號已有評語，沒有覆蓋。`,
+    unknown.length && `名單中沒有 ${unknown.join('、')} 號。`,
+    waiting.value.length && `還有 ${waiting.value.map(item => item.seat).join('、')} 號待產生。`].filter(Boolean).join('')
+  if (filled.length) reply.value = ''
+}
 const copyAll = () => copy(finished.value.map(item => [item.seat, item.name, drafts.value[item.id].comment.replace(/\s+/g, ' ').trim()].join('\t')).join('\n'), `已複製 ${finished.value.length} 位學生的評語。`)
 </script>
 
 <style scoped>
 .comment-tool { display: grid; gap: 16px; max-width: 760px; margin: 0 auto; color: #1e293b; line-height: 1.6; }
 h3, p { margin: 0; }
+ol { margin: 0; padding-left: 22px; }
 header p, .hint, .count { color: #526075; font-size: .92rem; }
 fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 14px 16px 16px; border: 1px solid #cbd5e1; border-radius: 12px; }
 legend { padding: 0 6px; font-weight: 700; font-size: 1.08rem; }
