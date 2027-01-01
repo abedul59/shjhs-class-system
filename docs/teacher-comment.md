@@ -8,7 +8,7 @@
 
 - `GEMINI_API_KEY`：Google Gemini，有免費額度，在 https://aistudio.google.com/apikey 建立。
 
-預設使用 `gemini-flash-latest`，需要時可用 `GEMINI_MODEL` 指定其他模型。金鑰不可寫進程式碼或 `NUXT_PUBLIC_` 開頭的變數。
+預設使用 `gemini-flash-latest`（低思考量），25 秒沒有回覆、忙碌或不可用時改用 `gemini-flash-lite-latest`。需要時可用 `GEMINI_MODEL` 指定其他模型。金鑰不可寫進程式碼或 `NUXT_PUBLIC_` 開頭的變數。
 
 未設定金鑰時，可用「全班一次產生」：複製全班提示詞到 ChatGPT 或 Gemini 網頁版，再把回覆整段貼回來分配。
 

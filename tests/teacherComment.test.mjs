@@ -47,3 +47,21 @@ test('Gemini replies and failures are mapped', async () => {
   assert.deepEqual(await ask({ error: { details: [{ reason: 'API_KEY_INVALID' }] } }, 400), { reason: 'key-rejected' })
   assert.deepEqual(await ask({}, 429), { reason: 'busy' })
 })
+test('a slow or busy model falls back once, a rejected key does not', async () => {
+  const good = () => new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '你很棒。' }] } }] }))
+  const run = async first => {
+    const calls = []
+    const result = await askGemini('s', 'p', async (url, options) => {
+      calls.push([url.match(/models\/([^:]+)/)[1], JSON.parse(options.body).generationConfig.thinkingConfig?.thinkingLevel])
+      return calls.length === 1 ? first() : good()
+    })
+    return { result, calls }
+  }
+  const slow = () => { throw new DOMException('slow', 'TimeoutError') }
+  for (const first of [slow, () => new Response('{}', { status: 429 }), () => new Response('{}', { status: 404 })]) {
+    assert.deepEqual(await run(first), { result: { comment: '你很棒。' }, calls: [['gemini-flash-latest', 'LOW'], ['gemini-flash-lite-latest', undefined]] })
+  }
+  const rejected = await run(() => new Response('{}', { status: 403 }))
+  assert.equal(rejected.calls.length, 1)
+  assert.deepEqual(await askGemini('s', 'p', slow), { reason: 'slow' })
+})
