@@ -91,3 +91,15 @@ export function hideNames(text, ownName, classNames = []) {
 }
 
 export const countCharacters = text => [...String(text || '').replace(/\s/g, '')].length
+
+// 儲存在資料庫的欄位與長度上限
+export const DRAFT_LIMITS = { student: COMMENT_TEXT_LIMIT, teacher: COMMENT_TEXT_LIMIT, prompt: 8000, comment: 2000 }
+export const blankDraft = () => ({ student: '', teacher: '', prompt: '', comment: '' })
+
+// 學年度學期，例如 115-1；8 月到隔年 1 月為上學期
+export function semesterOf(dateISO) {
+  const [year, month] = dateISO.split('-').map(Number)
+  return `${year - 1911 - (month < 8 ? 1 : 0)}-${month >= 2 && month < 8 ? 2 : 1}`
+}
+export const isSemester = value => typeof value === 'string' && /^\d{2,3}-[12]$/.test(value)
+export const semesterLabel = value => `${value.split('-')[0]} 學年度${value.endsWith('-1') ? '上' : '下'}學期`
