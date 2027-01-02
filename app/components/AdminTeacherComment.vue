@@ -5,8 +5,18 @@
       <p>整合學生自評與導師觀察，產生正向鼓勵的學期評語。名單上的姓名會自動隱藏，不會傳給 AI；綽號、健康或家庭狀況等隱私請不要輸入。</p>
     </header>
 
+    <form v-if="state === 'login'" class="login" @submit.prevent="signIn">
+      <p class="error" role="alert">{{ loginError || '登入已過期，請再輸入一次密碼，才能讀取和儲存評語。' }}</p>
+      <input v-model="password" type="password" placeholder="請輸入密碼" aria-label="密碼" autocomplete="off" required />
+      <button type="submit" class="primary" :disabled="signingIn">確認</button>
+    </form>
+    <p v-if="state === 'offline'" class="error" role="alert">目前無法連到資料庫，內容只暫存在這個分頁。<button type="button" class="plain" @click="load()">重新連線</button></p>
+
     <fieldset>
       <legend>一、選擇學生</legend>
+      <select :value="semester" aria-label="學期" :disabled="Boolean(busyId) || state === 'loading' || state === 'login'" @change="pickSemester">
+        <option v-for="item in semesters" :key="item" :value="item">{{ semesterLabel(item) }}</option>
+      </select>
       <div class="picker">
         <select v-model="studentId" aria-label="學生">
           <option value="" disabled>請選擇學生</option>
@@ -14,11 +24,12 @@
         </select>
         <button type="button" class="plain" :disabled="!nextStudent" @click="studentId = nextStudent.id">下一位</button>
       </div>
-      <p class="hint">已完成 {{ finished.length }} / {{ students.length }} 位</p>
+      <p class="hint">已完成 {{ finished.length }} / {{ students.length }} 位<span v-if="SAVE_TEXT[state]" role="status">　{{ SAVE_TEXT[state] }}</span></p>
+      <p v-if="state === 'failed'" class="error" role="alert">還沒存進資料庫。<button type="button" class="plain" @click="save">重試儲存</button></p>
       <p v-if="loadError" class="error" role="alert">{{ loadError }}</p>
     </fieldset>
 
-    <template v-if="draft">
+    <template v-if="draft && state !== 'login' && state !== 'loading'">
       <fieldset>
         <legend>二、學生給自己的學期評語</legend>
         <p id="self-hint" class="hint">將學生親自寫下的內容貼在這裡，約 100 字。</p>
@@ -54,25 +65,25 @@
         <button type="button" class="plain" :disabled="!hasInput" @click="copyPrompt">複製提示詞</button>
       </div>
       <p class="hint">「複製提示詞」可以貼到 ChatGPT 等其他 AI 使用，同樣不含姓名。</p>
-      <form v-if="needsLogin" class="login" @submit.prevent="loginAndGenerate">
-        <input v-model="password" type="password" placeholder="請輸入密碼" aria-label="密碼" autocomplete="off" required />
-        <button type="submit" class="primary" :disabled="Boolean(busyId)">確認並產生</button>
-      </form>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
 
       <fieldset class="result">
         <legend>五、導師評語</legend>
         <p id="result-hint" class="hint">產生後會出現在這裡，可以直接修改，也可以貼上其他 AI 產生的評語。請確認內容符合實際情形再使用。</p>
-        <textarea v-model="draft.comment" rows="8" aria-label="導師評語" aria-describedby="result-hint"></textarea>
+        <textarea v-model="draft.comment" rows="8" :maxlength="DRAFT_LIMITS.comment" aria-label="導師評語" aria-describedby="result-hint"></textarea>
         <p class="count">{{ countCharacters(draft.comment) }} 字</p>
         <div class="actions"><button type="button" class="primary" :disabled="!draft.comment.trim()" @click="copy(draft.comment, '已複製這則評語。')">複製評語</button></div>
+        <details v-if="draft.prompt">
+          <summary>查看這則評語使用的提示詞</summary>
+          <pre>{{ draft.prompt }}</pre>
+        </details>
       </fieldset>
     </template>
 
     <fieldset>
       <legend>全班一次產生（免費）</legend>
       <ol>
-        <li>先替每位學生填好第二、三項，填好的會自動暫存。</li>
+        <li>先替每位學生填好第二、三項，填好的會自動儲存。</li>
         <li>按「複製全班提示詞」，貼到 ChatGPT 或 Gemini 網頁版。</li>
         <li>把 AI 的回覆整段貼到下面，按「分配給每位學生」。</li>
       </ol>
@@ -84,7 +95,7 @@
 
     <div v-if="finished.length" class="finish">
       <button type="button" class="plain" @click="copyAll">複製全部已完成的評語（{{ finished.length }} 位）</button>
-      <p class="hint">可以直接貼到 Excel，欄位是座號、姓名、評語。內容只暫存在這個分頁，關閉分頁或登出就會清除，請記得先複製。</p>
+      <p class="hint">可以直接貼到 Excel，欄位是座號、姓名、評語。自評、觀察、提示詞和評語都會自動存進資料庫，只有導師看得到。</p>
     </div>
     <p class="notice" :class="{ shown: notice }" role="status">{{ notice }}</p>
   </section>
@@ -92,16 +103,19 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { COMMENT_FOCUSES, COMMENT_LENGTHS, COMMENT_STYLES, COMMENT_SYSTEM, COMMENT_TEXT_LIMIT, batchPrompt, commentPrompt, countCharacters, hideNames, readBatchReply } from '../utils/teacherComment.js'
+import { useCommentDrafts } from '../composables/useCommentDrafts.js'
+import { COMMENT_FOCUSES, COMMENT_LENGTHS, COMMENT_STYLES, COMMENT_SYSTEM, COMMENT_TEXT_LIMIT, DRAFT_LIMITS, batchPrompt, blankDraft, commentPrompt, countCharacters, hideNames, readBatchReply, semesterLabel } from '../utils/teacherComment.js'
 
-const STORAGE = 'teacher_comment_drafts'
+const OPTIONS = 'teacher_comment_options'
+const SAVE_TEXT = { loading: '讀取中…', saving: '儲存中…', saved: '✓ 已儲存' }
 const supabase = useSupabaseClient()
 const students = ref([])
 const studentId = ref('')
-const drafts = ref({})
+const { semester, semesters, drafts, state, load, save, changeSemester } = useCommentDrafts()
 const options = ref({ style: 'warm', length: 100, focus: 'balanced' })
 const busyId = ref('')
-const needsLogin = ref(false)
+const signingIn = ref(false)
+const loginError = ref('')
 const password = ref('')
 const loadError = ref('')
 const error = ref('')
@@ -118,18 +132,16 @@ const waiting = computed(() => students.value.filter(({ id }) => {
 }))
 const nextStudent = computed(() => students.value[students.value.findIndex(item => item.id === studentId.value) + 1])
 
-watch(studentId, id => {
-  if (id && !drafts.value[id]) drafts.value[id] = { student: '', teacher: '', comment: '' }
-  error.value = notice.value = ''
-}, { flush: 'sync' })
-watch([drafts, options], () => {
-  try { sessionStorage.setItem(STORAGE, JSON.stringify({ drafts: drafts.value, options: options.value })) } catch { /* 無法暫存時仍可使用 */ }
+watch([studentId, drafts], ([id]) => { if (id && !drafts.value[id]) drafts.value[id] = blankDraft() }, { flush: 'sync' })
+watch(studentId, () => { error.value = notice.value = '' })
+watch(options, value => {
+  try { sessionStorage.setItem(OPTIONS, JSON.stringify(value)) } catch { /* 無法記住設定時仍可使用 */ }
 }, { deep: true })
 
 onMounted(async () => {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(STORAGE))
-    if (saved) { drafts.value = saved.drafts; options.value = saved.options }
+    const saved = JSON.parse(sessionStorage.getItem(OPTIONS))
+    if (saved) options.value = saved
   } catch { /* 忽略損壞的暫存 */ }
   const { data, error: failure } = await supabase.from('students').select('id, seat_number, real_name, hide_attendance').order('seat_number')
   if (failure) { loadError.value = '無法讀取學生名單，請重新整理。'; return }
@@ -143,6 +155,8 @@ function request(id = studentId.value) {
   return { ...options.value, student: safe(drafts.value[id].student), teacher: safe(drafts.value[id].teacher) }
 }
 
+const promptFor = id => `${COMMENT_SYSTEM}\n\n${commentPrompt(request(id))}`
+
 const MESSAGES = {
   'not-configured': '網站還沒有設定 AI 金鑰，請先使用「複製提示詞」。',
   'key-rejected': 'AI 金鑰無效或沒有權限，請檢查 Vercel 的 GEMINI_API_KEY。',
@@ -154,33 +168,39 @@ const MESSAGES = {
 
 async function generate() {
   const id = studentId.value
+  const target = drafts.value[id]
+  const prompt = promptFor(id)
   busyId.value = id
   error.value = notice.value = ''
   try {
     const { comment } = await $fetch('/api/private-media/comment', { method: 'POST', body: request(), retry: 0 })
-    drafts.value[id].comment = comment
-    needsLogin.value = false
+    Object.assign(target, { comment: comment.slice(0, DRAFT_LIMITS.comment), prompt })
   } catch (err) {
     const code = err.statusCode ?? err.response?.status
-    if (code === 401 || code === 403) { needsLogin.value = true; error.value = '登入已過期，請再輸入一次密碼。' }
+    if (code === 401 || code === 403) state.value = 'login'
     else error.value = code === 429 ? '使用次數過多，請 15 分鐘後再試。' : MESSAGES[err.data?.data?.reason] || '評語沒有產生成功，請再試一次。'
   } finally { busyId.value = '' }
 }
 
-async function loginAndGenerate() {
-  busyId.value = studentId.value
+async function pickSemester(event) {
   error.value = ''
+  if (await changeSemester(event.target.value)) return
+  event.target.value = semester.value
+  if (state.value !== 'login') error.value = '還有內容沒有存好，暫時不能切換學期。'
+}
+
+async function signIn() {
+  signingIn.value = true
+  loginError.value = ''
   try {
     await $fetch('/api/private-media/session', { method: 'POST', retry: 0, body: {
       action: 'login', role: 'teacher', password: password.value, timezoneOffset: new Date().getTimezoneOffset()
     } })
     password.value = ''
+    await load()
   } catch (err) {
-    busyId.value = ''
-    error.value = (err.statusCode ?? err.response?.status) === 401 ? '密碼不正確，請再試一次。' : '目前無法驗證，請稍後再試。'
-    return
-  }
-  await generate()
+    loginError.value = (err.statusCode ?? err.response?.status) === 401 ? '密碼不正確，請再試一次。' : '目前無法驗證，請稍後再試。'
+  } finally { signingIn.value = false }
 }
 
 let noticeTimer
@@ -190,8 +210,15 @@ async function copy(text, message) {
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => { notice.value = '' }, 4000)
 }
-const copyPrompt = () => copy(`${COMMENT_SYSTEM}\n\n${commentPrompt(request())}`, '已複製提示詞。')
-const copyBatch = () => copy(batchPrompt(waiting.value.map(item => ({ ...request(item.id), seat: item.seat }))), `已複製 ${waiting.value.length} 位學生的提示詞。`)
+function copyPrompt() {
+  draft.value.prompt = promptFor(studentId.value)
+  return copy(draft.value.prompt, '已複製提示詞。')
+}
+// 每位學生各存一份自己的提示詞
+function copyBatch() {
+  for (const { id } of waiting.value) drafts.value[id].prompt = promptFor(id)
+  return copy(batchPrompt(waiting.value.map(item => ({ ...request(item.id), seat: item.seat }))), `已複製 ${waiting.value.length} 位學生的提示詞。`)
+}
 // 已有評語的學生不覆蓋，避免蓋掉導師改好的內容
 function applyReply() {
   const filled = []
@@ -200,9 +227,9 @@ function applyReply() {
   for (const { seat, comment } of readBatchReply(reply.value)) {
     const student = students.value.find(item => Number(item.seat) === seat)
     if (!student) { unknown.push(seat); continue }
-    const item = drafts.value[student.id] ||= { student: '', teacher: '', comment: '' }
+    const item = drafts.value[student.id] ||= blankDraft()
     if (item.comment.trim()) { kept.push(seat); continue }
-    item.comment = comment
+    item.comment = comment.slice(0, DRAFT_LIMITS.comment)
     filled.push(seat)
   }
   if (!filled.length && !kept.length && !unknown.length) {
@@ -229,6 +256,10 @@ textarea, select, input[type="password"] { width: 100%; box-sizing: border-box; 
 textarea { resize: vertical; }
 .count { text-align: right; }
 .picker, .actions, .login { display: flex; flex-wrap: wrap; gap: 10px; }
+.login p { width: 100%; }
+.error .plain { margin-left: 10px; }
+summary { cursor: pointer; font-weight: 600; }
+pre { max-height: 300px; overflow: auto; margin: 8px 0 0; padding: 12px; border-radius: 8px; background: white; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .9rem; }
 .picker select, .login input { flex: 1; width: auto; min-width: 0; }
 .options { display: grid; gap: 2px; }
 .options + .options { padding-top: 12px; border-top: 1px solid #e2e8f0; }

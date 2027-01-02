@@ -156,6 +156,8 @@ const verifyPassword = async () => {
 }
 
 const handleLogout = async () => {
+  // 評語全部存進資料庫後，這個暫存就會消失
+  if (sessionStorage.getItem('teacher_comment_drafts') && !confirm('導師評語還有內容沒有存進資料庫，登出後會遺失。確定要登出嗎？')) return
   try { await $fetch('/api/private-media/session', { method: 'POST', body: { action: 'logout' }, retry: 0 }) }
   catch { alert('附件登出尚未完成，請恢復連線後重試。'); return }
   void endVisitorSession('導師登出')

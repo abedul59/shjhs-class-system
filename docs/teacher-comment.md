@@ -4,6 +4,8 @@
 
 ## 設定
 
+先在 Supabase 執行 `supabase/migrations/20270102010000_teacher_comments.sql`。
+
 在 Vercel 專案的 Settings → Environment Variables 新增一筆（Production，勾選 Sensitive），再重新部署：
 
 - `GEMINI_API_KEY`：Google Gemini，有免費額度，在 https://aistudio.google.com/apikey 建立。
@@ -16,4 +18,5 @@
 
 - 學生名單上的姓名在瀏覽器中就會被換掉，不會送出；綽號無法辨識。
 - Gemini 免費額度的內容可能用於改進產品並由真人審閱，請勿輸入個人隱私。
-- 網站資料庫不儲存內容，只暫存在目前的瀏覽器分頁，登出或關閉分頁即清除。
+- 自評、觀察、提示詞與評語存在 `teacher_comments` 資料表，每學期每位學生一筆，只有導師登入後經伺服器才能讀寫。
+- 尚未存好的內容會暫存在瀏覽器分頁，存好後移除。
